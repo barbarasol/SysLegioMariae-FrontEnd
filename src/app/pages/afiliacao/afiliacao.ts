@@ -45,9 +45,9 @@ export class Afiliacao implements OnInit {
   tipoSelecionado = '';
   unidadeFiltroId = '';
   unidadeSelecionada: UnidadeEstrutura | null = null;
-  // Ordenação global por UF e nome é a visualização padrão.
-  // O modo hierárquico preserva a sequência pai -> filhos.
-  modoOrdenacao: 'estado' | 'hierarquia' = 'estado';
+  // Exibição padrão: superior -> descendentes, e irmãos por UF, tipo e nome.
+  // A opção de visão global por UF permanece disponível no seletor.
+  modoOrdenacao: 'estado' | 'hierarquia' = 'hierarquia';
 
   carregando = false;
   erroCarregamento = '';
@@ -291,7 +291,7 @@ export class Afiliacao implements OnInit {
       const linhas: UnidadeLinha[] = [];
       const visitados = new Set<string>();
 
-      for (const unidade of this.unidadesDoTipo) {
+      for (const unidade of [...this.unidadesDoTipo].sort((a, b) => this.compararEstrutura(a, b))) {
         if (visitados.has(unidade.id)) {
           continue;
         }
@@ -341,7 +341,7 @@ export class Afiliacao implements OnInit {
     }
 
     // Segurança para qualquer unidade que tenha ficado fora da árvore.
-    for (const item of this.unidades) {
+    for (const item of [...this.unidades].sort((a, b) => this.compararEstrutura(a, b))) {
       if (visitados.has(item.id)) {
         continue;
       }
@@ -437,9 +437,30 @@ export class Afiliacao implements OnInit {
   }
 
   private compararEstrutura(a: UnidadeEstrutura, b: UnidadeEstrutura): number {
-    // A ordem pai-filhos sempre é preservada no modo hierarquia.
-    // Entre irmãos, ordenar por UF e depois por nome da unidade.
-    return this.compararPorEstado(a, b);
+    // Apenas unidades IRMÃS são comparadas aqui. A árvore de filiação
+    // (unidadeSuperiorId) é percorrida recursivamente, sem misturar ramos.
+    // Critério dentro do mesmo superior: UF -> tipo de conselho -> nome.
+    const ufA = (a.ufSigla || a.estadoRegiao || '').trim();
+    const ufB = (b.ufSigla || b.estadoRegiao || '').trim();
+    const uf = ufA.localeCompare(ufB, 'pt-BR', { sensitivity: 'base' });
+    if (uf !== 0) return uf;
+
+    const tipoA = this.indiceTipo(a.tipo);
+    const tipoB = this.indiceTipo(b.tipo);
+    if (tipoA !== tipoB) return tipoA - tipoB;
+
+    // Tipos não previstos no catálogo também ficam agrupados entre si.
+    const nomeTipo = (a.tipoNome || a.tipo).localeCompare(
+      b.tipoNome || b.tipo,
+      'pt-BR',
+      { sensitivity: 'base' }
+    );
+    if (nomeTipo !== 0) return nomeTipo;
+
+    const nome = a.nome.localeCompare(b.nome, 'pt-BR', {
+      sensitivity: 'base'
+    });
+    return nome || a.id.localeCompare(b.id);
   }
 
   private indiceTipo(codigo: string): number {
