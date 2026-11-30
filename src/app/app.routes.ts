@@ -118,6 +118,12 @@ export const routes: Routes = [
             .then(m => m.MapaMundial)
       },
       {
+        path: 'igrejas-sedes',
+        loadComponent: () =>
+          import('./pages/igrejas-sedes/igrejas-sedes')
+            .then(m => m.IgrejasSedes)
+      },
+      {
         path: 'numeros-unidades',
         loadComponent: () =>
           import('./pages/numeros-unidades/numeros-unidades')

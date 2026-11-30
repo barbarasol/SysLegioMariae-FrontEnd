@@ -181,6 +181,25 @@ export interface IgrejaOpcao {
   site: string | null;
 }
 
+export interface UnidadeVinculadaIgreja {
+  id: string;
+  tipo: string;
+  tipoNome: string;
+  nome: string;
+  unidadeSuperiorId: string | null;
+  unidadeSuperiorNome: string | null;
+  unidadeSuperiorTipo: string | null;
+  statusAprovacao: string;
+  ativo: boolean;
+  diaReuniaoNome: string | null;
+  horarioInicioReuniao: string | null;
+  horarioFimReuniao: string | null;
+}
+
+export interface PermissaoEdicaoIgreja {
+  podeEditar: boolean;
+}
+
 export interface CriarUfRequest {
   paisId: string;
   nome: string;
@@ -459,6 +478,20 @@ export class CadastroUnidadeService {
         params,
         withCredentials: true
       }
+    );
+  }
+
+  listarUnidadesDaIgreja(id: string): Observable<UnidadeVinculadaIgreja[]> {
+    return this.http.get<UnidadeVinculadaIgreja[]>(
+      `${this.baseUrl}/igrejas/${encodeURIComponent(id)}/unidades`,
+      { withCredentials: true }
+    );
+  }
+
+  permissaoEdicaoIgreja(id: string): Observable<PermissaoEdicaoIgreja> {
+    return this.http.get<PermissaoEdicaoIgreja>(
+      `${this.baseUrl}/igrejas/${encodeURIComponent(id)}/permissao`,
+      { withCredentials: true }
     );
   }
 
