@@ -165,10 +165,17 @@ export interface BuscarCodigoPostalResponse {
 
 export interface IgrejaOpcao {
   id: string;
+  municipioId?: string;
+  municipioNome?: string;
+  ufId?: string;
+  ufNome?: string | null;
+  ufSigla?: string | null;
+  paisId?: string;
   nome: string;
   padre: string | null;
   status: string;
   subdivisaoLocalId: string | null;
+  subdivisaoLocalNome?: string | null;
   codigoPostal: string | null;
   logradouro: string | null;
   numeroLogradouro: string | null;
@@ -179,6 +186,8 @@ export interface IgrejaOpcao {
   telefone2: string | null;
   email: string | null;
   site: string | null;
+  totalConselhos?: number;
+  totalPraesidia?: number;
 }
 
 export interface UnidadeVinculadaIgreja {
@@ -221,6 +230,7 @@ export interface CriarSubdivisaoLocalRequest {
 
 
 export interface CriarIgrejaRequest {
+  cadastrarVinculoCepRa?: boolean;
   nome: string;
   padre?: string | null;
   municipioId: string;
@@ -457,27 +467,19 @@ export class CadastroUnidadeService {
   }
 
   listarIgrejas(
-    municipioId: string,
-    subdivisaoLocalId?: string
+    municipioId?: string,
+    subdivisaoLocalId?: string,
+    ufId?: string,
+    paisId?: string
   ): Observable<IgrejaOpcao[]> {
-    let params = new HttpParams().set(
-      'municipioId',
-      municipioId
-    );
-
-    if (subdivisaoLocalId) {
-      params = params.set(
-        'subdivisaoLocalId',
-        subdivisaoLocalId
-      );
-    }
-
+    let params = new HttpParams();
+    if (paisId) params = params.set('paisId', paisId);
+    if (ufId) params = params.set('ufId', ufId);
+    if (municipioId) params = params.set('municipioId', municipioId);
+    if (subdivisaoLocalId) params = params.set('subdivisaoLocalId', subdivisaoLocalId);
     return this.http.get<IgrejaOpcao[]>(
       `${this.baseUrl}/igrejas`,
-      {
-        params,
-        withCredentials: true
-      }
+      { params, withCredentials: true }
     );
   }
 

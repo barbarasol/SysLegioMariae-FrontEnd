@@ -29,3 +29,37 @@
 .unidade-reuniao { display: flex; align-items: flex-start; gap: 6px; margin-top: 5px; font-size: .85rem; font-weight: 400; color: var(--bs-secondary-color, #64748b); white-space: normal; }
 .unidade-reuniao i { margin-top: 2px; flex-shrink: 0; }
 .unidade-reuniao strong { font-weight: 600; }
+
+/* Tabela de resultados após pesquisa por País, UF, Município ou RA. */
+.tabela-igrejas { margin-top: 16px; }
+.tabela-igrejas .table { min-width: 900px; }
+.tabela-igrejas td { vertical-align: middle; white-space: normal; }
+.tabela-igrejas .coluna-acao { text-align: center; white-space: nowrap; }
+.tabela-igrejas .table-active { --bs-table-bg: var(--bs-secondary-bg, #eaf2ff); }
+
+/* Igreja/Sede sem Legião de Maria: nenhuma unidade ativa vinculada.
+   Define variáveis de tabela do Bootstrap para vencer a alternância table-striped
+   e aplica às células para abranger a linha inteira, inclusive no hover/seleção. */
+.tabela-igrejas .table > tbody > tr.igreja-sem-legiao {
+  --bs-table-bg: #fce8e8;
+  --bs-table-striped-bg: #f8dada;
+  --bs-table-hover-bg: #f4caca;
+  --bs-table-active-bg: #f6d1d1;
+  --bs-table-color: #8b1e23;
+  --bs-table-striped-color: #8b1e23;
+  --bs-table-hover-color: #8b1e23;
+  --bs-table-active-color: #8b1e23;
+}
+.tabela-igrejas .table > tbody > tr.igreja-sem-legiao > * {
+  color: #8b1e23;
+  border-bottom-color: #e8b6b6;
+}
+.tabela-igrejas .table > tbody > tr.igreja-sem-legiao .btn-outline-primary {
+  color: #8b1e23;
+  border-color: #b94a51;
+}
+.tabela-igrejas .table > tbody > tr.igreja-sem-legiao .btn-outline-primary:hover {
+  color: #fff;
+  background-color: #9b292f;
+  border-color: #9b292f;
+}

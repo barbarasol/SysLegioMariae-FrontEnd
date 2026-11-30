@@ -441,8 +441,18 @@
                 name="filtroMunicipio"
                 placeholder="Filtrar municípios/localidades..."
                 [(ngModel)]="filtroMunicipio"
+                (keyup.enter)="pesquisarMunicipiosManualmente()"
                 [disabled]="carregandoMunicipios"
               >
+              <button type="button" class="btn btn-outline-primary mt-2"
+                      (click)="pesquisarMunicipiosManualmente()"
+                      [disabled]="carregando || carregandoMunicipios || !solicitacao.ufId">
+                <i class="bi bi-search"></i>
+                {{ carregandoMunicipios ? 'Pesquisando...' : 'Pesquisar Municípios' }}
+              </button>
+              @if (!carregandoMunicipios && municipiosFiltrados.length === 0) {
+                <small class="campo-ajuda d-block">Nenhum município na pesquisa atual. Limpe o filtro e clique em Pesquisar Municípios para listar os cadastrados na UF.</small>
+              }
             }
 
             <div class="seletor-com-acao">
@@ -527,15 +537,22 @@
           <div class="full-width">
             <label>Subdivisão Local</label>
 
-            @if (solicitacao.municipioId && subdivisoesLocais.length > 0) {
+            @if (solicitacao.municipioId) {
               <input
                 type="text"
                 class="form-control filtro-localizacao"
                 name="filtroSubdivisao"
                 placeholder="Filtrar região administrativa, distrito, bairro administrativo..."
                 [(ngModel)]="filtroSubdivisao"
+                (keyup.enter)="pesquisarSubdivisoesManualmente()"
                 [disabled]="carregandoSubdivisoes"
               >
+              <button type="button" class="btn btn-outline-primary mt-2"
+                      (click)="pesquisarSubdivisoesManualmente()"
+                      [disabled]="carregando || carregandoSubdivisoes || !solicitacao.municipioId">
+                <i class="bi bi-search"></i>
+                {{ carregandoSubdivisoes ? 'Pesquisando...' : 'Pesquisar Subdivisões' }}
+              </button>
             }
 
             <div class="seletor-com-acao">
@@ -860,6 +877,13 @@
                     }
                   </select>
                 </div>
+                @if (cepEdicaoIgrejaSemRa && igrejaEdicao.subdivisaoLocalId) {
+                  <div class="full-width">
+                    <label><input type="checkbox" name="vincularCepRaIgrejaEdicao"
+                      [(ngModel)]="cadastrarVinculoCepRaEdicaoIgreja" />
+                      Registrar vínculo deste CEP com a RA selecionada (somente administrador global)</label>
+                  </div>
+                }
                 <div>
                   <label>Celular</label>
                   <input class="form-control" name="edicaoIgrejaCelular"
@@ -1045,6 +1069,14 @@
                     disabled
                   >
                 </div>
+
+                @if (ehBrasil && codigoPostalEncontrado && !codigoPostalEncontrado.subdivisaoLocalId && solicitacao.subdivisaoLocalId) {
+                  <div class="full-width">
+                    <label><input type="checkbox" name="vincularCepRaNovaIgreja"
+                      [(ngModel)]="cadastrarVinculoCepRaNovaIgreja" />
+                      Registrar vínculo deste CEP com a RA selecionada (somente administrador global)</label>
+                  </div>
+                }
 
                 <div class="full-width">
                   <label>Logradouro</label>
