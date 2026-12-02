@@ -521,7 +521,7 @@ export class NovaUnidade implements OnInit {
 
   get horasDistanciaConselhoValida(): boolean {
     const texto = this.solicitacao.horasDistanciaConselho.trim();
-    return !texto || /^\d{1,2}:[0-5]\d$/.test(texto);
+    return !texto || /^\d{1,3}:[0-5]\d$/.test(texto);
   }
 
   get etapaValida(): boolean {
