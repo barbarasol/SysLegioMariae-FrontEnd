@@ -247,6 +247,8 @@ export class NovaUnidade implements OnInit {
       fusoHorario: '',
       tipoSuperior: '',
       unidadeSuperiorId: '',
+      distanciaConselho: '',
+      horasDistanciaConselho: '',
       justificativa: ''
     };
   }
@@ -512,6 +514,16 @@ export class NovaUnidade implements OnInit {
     return emails.every((email) => padrao.test(email));
   }
 
+  get distanciaConselhoValida(): boolean {
+    const texto = this.solicitacao.distanciaConselho.trim().replace(',', '.');
+    return !texto || (/^\d{1,5}(?:\.\d{1,2})?$/.test(texto) && Number(texto) <= 99999.99);
+  }
+
+  get horasDistanciaConselhoValida(): boolean {
+    const texto = this.solicitacao.horasDistanciaConselho.trim();
+    return !texto || /^\d{1,2}:[0-5]\d$/.test(texto);
+  }
+
   get etapaValida(): boolean {
     if (this.etapa === 1) {
       return (
@@ -530,7 +542,7 @@ export class NovaUnidade implements OnInit {
     }
 
     if (this.etapa === 2) {
-      return (
+      return this.distanciaConselhoValida && this.horasDistanciaConselhoValida && (
         !this.exigeSuperior ||
         (
           !!this.solicitacao.tipoSuperior &&
@@ -1941,6 +1953,12 @@ export class NovaUnidade implements OnInit {
         unidadeSuperiorId: this.exigeSuperior
           ? this.solicitacao.unidadeSuperiorId
           : null,
+        distanciaConselho: this.exigeSuperior
+          ? (this.solicitacao.distanciaConselho.trim().replace(',', '.') || null)
+          : null,
+        horasDistanciaConselho: this.exigeSuperior
+          ? (this.solicitacao.horasDistanciaConselho.trim() || null)
+          : null,
         observacao:
           this.solicitacao.justificativa.trim() || null
       };
@@ -2086,6 +2104,8 @@ export class NovaUnidade implements OnInit {
             this.carregarFusosHorarios(unidade.fusoHorario);
           }
           this.solicitacao.unidadeSuperiorId = unidade.unidadeSuperiorId ?? '';
+          this.solicitacao.distanciaConselho = unidade.distanciaConselho ?? '';
+          this.solicitacao.horasDistanciaConselho = unidade.horasDistanciaConselho ?? '';
           this.solicitacao.justificativa = unidade.observacao ?? '';
 
           this.carregarLocalizacaoEdicao(unidade);

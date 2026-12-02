@@ -71,6 +71,8 @@ export interface UnidadeEstrutura {
   subdivisaoLocalNome: string | null;
   statusAprovacao: string;
   ativo: boolean;
+  distanciaConselho?: string | null;
+  horasDistanciaConselho?: string | null;
   numeros?: IndicadoresEstrutura | null;
 }
 
@@ -103,6 +105,8 @@ export interface UnidadeDetalhe {
   horarioFimReuniao: string | null;
   fusoHorario: string | null;
   unidadeSuperiorId: string | null;
+  distanciaConselho: string | null;
+  horasDistanciaConselho: string | null;
   observacao: string | null;
   statusAprovacao: string;
   ativo: boolean;
@@ -275,6 +279,8 @@ export interface CriarUnidadeRequest {
   horarioFimReuniao?: string | null;
   fusoHorario?: string | null;
   unidadeSuperiorId?: string | null;
+  distanciaConselho?: number | string | null;
+  horasDistanciaConselho?: string | null;
   observacao?: string | null;
 }
 

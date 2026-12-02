@@ -1368,6 +1368,28 @@
             estrutura e não possui unidade superior.
           </div>
         }
+        @if (exigeSuperior) {
+          <div class="form-grid" style="margin-top: 16px">
+            <div>
+              <label for="distanciaConselho">Distância até o Conselho Superior (km)</label>
+              <input id="distanciaConselho" name="distanciaConselho" class="form-control"
+                     type="text" inputmode="decimal" maxlength="8" placeholder="Ex.: 125,50"
+                     [(ngModel)]="solicitacao.distanciaConselho" [disabled]="carregando" />
+              @if (!distanciaConselhoValida) {
+                <small class="campo-ajuda campo-ajuda-alerta">Informe de 0 a 99999,99 com até duas casas decimais.</small>
+              }
+            </div>
+            <div>
+              <label for="horasDistanciaConselho">Tempo de deslocamento até o Conselho Superior (HH:MM)</label>
+              <input id="horasDistanciaConselho" name="horasDistanciaConselho" class="form-control"
+                     type="text" inputmode="text" maxlength="5" placeholder="Ex.: 02:30"
+                     [(ngModel)]="solicitacao.horasDistanciaConselho" [disabled]="carregando" />
+              @if (!horasDistanciaConselhoValida) {
+                <small class="campo-ajuda campo-ajuda-alerta">Use HH:MM, com minutos de 00 a 59 (até 99:59).</small>
+              }
+            </div>
+          </div>
+        }
       </div>
     }
 
@@ -1767,6 +1789,13 @@
               Não se aplica
             }
           </p>
+
+          @if (exigeSuperior) {
+            <p><strong>Distância até o Conselho Superior:</strong>
+              {{ solicitacao.distanciaConselho || 'Não informada' }}{{ solicitacao.distanciaConselho ? ' km' : '' }}</p>
+            <p><strong>Tempo de deslocamento até o Conselho Superior:</strong>
+              {{ solicitacao.horasDistanciaConselho || 'Não informado' }}</p>
+          }
 
           <p>
             <strong>Justificativa:</strong>

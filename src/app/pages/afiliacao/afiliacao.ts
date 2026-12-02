@@ -422,6 +422,22 @@ export class Afiliacao implements OnInit {
     );
   }
 
+  /** A tabela consolidada usa UnidadeLinhaTabela, uma projeção da estrutura.
+   * Os campos de distância são opcionais nessa projeção e são lidos sem
+   * desabilitar a checagem de tipos do template Angular.
+   */
+  distanciaConselhoDaLinha(unidade: unknown): string | null {
+    const valor = (unidade as Partial<UnidadeEstrutura> | null)?.distanciaConselho;
+    const texto = String(valor ?? '').trim();
+    return texto || null;
+  }
+
+  horasDistanciaConselhoDaLinha(unidade: unknown): string | null {
+    const valor = (unidade as Partial<UnidadeEstrutura> | null)?.horasDistanciaConselho;
+    const texto = String(valor ?? '').trim();
+    return texto || null;
+  }
+
   formatarQuantidade(numero: number | null): string {
     return numero == null ? '—' : numero.toLocaleString('pt-BR');
   }
