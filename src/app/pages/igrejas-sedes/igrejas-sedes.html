@@ -32,6 +32,15 @@
           @for (ra of subdivisoes; track ra.id) { <option [value]="ra.id">{{ ra.nome }} @if (ra.codigo) {— {{ ra.codigo }} }</option> }
         </select>
       </div>
+      <div class="campo">
+        <label for="filtroVinculoUnidade">Com ou sem unidade</label>
+        <select id="filtroVinculoUnidade" class="form-select" name="filtroVinculoUnidade"
+                [(ngModel)]="filtroVinculoUnidade" (ngModelChange)="aoTrocarFiltroVinculo()">
+          <option value="todos">Todas as igrejas</option>
+          <option value="com">Com unidade vinculada</option>
+          <option value="sem">Sem unidade vinculada (total = 0)</option>
+        </select>
+      </div>
       <div class="campo largura-total"><label for="filtroIgreja">Igreja / Paróquia / Sede</label>
         <input id="filtroIgreja" type="search" class="form-control" name="filtroIgreja" [(ngModel)]="filtroIgreja" placeholder="Filtrar pelo nome da igreja" [disabled]="pesquisando" />
         <select class="form-select" name="igrejaId" [(ngModel)]="igrejaId" (ngModelChange)="selecionarIgreja()" [disabled]="pesquisando">
@@ -52,44 +61,59 @@
       <button class="btn btn-outline-primary" type="button" [disabled]="pesquisando" (click)="pesquisarIgrejas()"><i class="bi bi-arrow-clockwise"></i> Atualizar pesquisa</button>
       <button class="btn btn-primary" type="button" [disabled]="pesquisando || salvando" (click)="iniciarNovaIgreja()"><i class="bi bi-plus-circle"></i> Nova Igreja</button>
     </div>
+    @if (pesquisaExecutada && !pesquisando && filtroVinculoUnidade !== 'todos') {
+      <small class="aviso" role="status">
+        {{ igrejasFiltradas.length }} igreja(s) {{ filtroVinculoUnidade === 'sem' ? 'sem unidade vinculada' : 'com unidade vinculada' }} no resultado da pesquisa.
+      </small>
+      @if (totalIgrejasSemContagem > 0) {
+        <p class="erro" role="alert">
+          A API não informou totalConselhos/totalPraesidia para {{ totalIgrejasSemContagem }} igreja(s).
+          Não é possível classificá-las com segurança. Confira a resposta de GET /api/unidades/igrejas
+          e atualize o Backend para retornar os dois totais.
+        </p>
+      }
+    }
     <small class="aviso">A pesquisa considera apenas os filtros selecionados. Sem UF, consulta todas as UFs do país; sem Município, consulta todos os municípios da UF. Sem filtros, consulta até 5.000 igrejas.</small>
-    @if (pesquisaExecutada && !pesquisando && !erro && igrejas.length > 0) { <p class="aviso" role="status">{{ quantidadeIgrejas }} igreja(s) encontrada(s) para os filtros selecionados.</p> }
-    @if (pesquisaExecutada && !pesquisando && igrejas.length === 0 && !erro) { <p class="aviso">Nenhuma Igreja/Paróquia/Sede ativa encontrada para os filtros selecionados.</p> }
+    @if (pesquisaExecutada && !pesquisando && igrejasFiltradas.length === 0 && !erro) { <p class="aviso">Nenhuma Igreja/Paróquia/Sede encontrada para os filtros selecionados.</p> }
     @if (erro) { <p class="erro">{{ erro }}</p> }
 
-    @if (pesquisaExecutada && !pesquisando && igrejas.length > 0) {
+    @if (pesquisaExecutada && !pesquisando && igrejasFiltradas.length > 0) {
       <div class="tabela-scroll tabela-igrejas" role="region" aria-label="Igrejas encontradas na pesquisa" tabindex="0">
         <table class="table table-striped align-middle">
           <thead>
             <tr>
+              <th scope="col">País</th>
               <th scope="col">UF / Divisão Administrativa</th>
-              <th scope="col">Município / Localidade</th>
+              <th scope="col">Município</th>
               <th scope="col">Subdivisão Local</th>
-              <th scope="col">Igreja / Paróquia / Sede</th>
-              <th scope="col" class="text-center" title="Conselhos ativos vinculados diretamente à igreja">Conselhos</th>
-              <th scope="col" class="text-center" title="Praesidia ativos vinculados diretamente à igreja">Praesidia</th>
-              <th scope="col" class="coluna-acao">Ação</th>
+              <th scope="col">Igreja / Paróquia / Sede (nome)</th>
+              <th scope="col">Unidades vinculadas</th>
+              <th scope="col">Ação</th>
             </tr>
           </thead>
           <tbody>
             @for (igreja of igrejasFiltradas; track igreja.id) {
-              <tr [class.table-active]="igreja.id === igrejaId"
-                  [class.igreja-sem-legiao]="(igreja.totalConselhos ?? 0) === 0 && (igreja.totalPraesidia ?? 0) === 0"
-                  [attr.title]="(igreja.totalConselhos ?? 0) === 0 && (igreja.totalPraesidia ?? 0) === 0 ? 'Sem Legião de Maria vinculada a esta Igreja/Sede' : null">
-                <td>{{ igreja.ufNome || igreja.ufSigla || 'Não informada' }}
-                  @if (igreja.ufNome && igreja.ufSigla) { ({{ igreja.ufSigla }}) }
-                </td>
+              <tr [class.table-danger]="totalUnidadesDaIgreja(igreja) === 0"
+                  [class.table-active]="igreja.id === igrejaId && totalUnidadesDaIgreja(igreja) !== 0">
+                <td>{{ nomePaisDaIgreja(igreja) }}</td>
+                <td>{{ igreja.ufNome || igreja.ufSigla || 'Não informada' }}</td>
                 <td>{{ igreja.municipioNome || 'Não informado' }}</td>
                 <td>{{ igreja.subdivisaoLocalNome || 'Não informada' }}</td>
-                <td><strong>{{ igreja.nome }}</strong></td>
-                <td class="text-center"><strong>{{ igreja.totalConselhos ?? 0 }}</strong></td>
-                <td class="text-center"><strong>{{ igreja.totalPraesidia ?? 0 }}</strong></td>
-                <td class="coluna-acao">
+                <td><strong [class.text-danger]="totalUnidadesDaIgreja(igreja) === 0">{{ igreja.nome }}</strong></td>
+                <td>
+                  @if (totalUnidadesDaIgreja(igreja) === 0) {
+                    <strong class="text-danger">0 — Sem unidade</strong>
+                  } @else {
+                    {{ totalUnidadesDaIgreja(igreja) ?? 'Não informado' }}
+                  }
+                </td>
+                <td>
                   <button type="button" class="btn btn-sm btn-outline-primary"
-                          [disabled]="pesquisando || carregandoDetalhes || salvando"
-                          [attr.aria-label]="'Editar ' + igreja.nome"
-                          (click)="editarIgrejaDaLista(igreja.id)">
-                    <i class="bi bi-pencil-square" aria-hidden="true"></i> Editar
+                    [disabled]="pesquisando || carregandoDetalhes || salvando"
+                    [attr.aria-label]="'Ver unidades vinculadas à igreja ' + igreja.nome"
+                    (click)="visualizarUnidadesDaIgreja(igreja.id)">
+                    <i class="bi bi-diagram-3" aria-hidden="true"></i>
+                    Ver unidades
                   </button>
                 </td>
               </tr>
@@ -97,9 +121,11 @@
           </tbody>
         </table>
       </div>
-      @if (filtroIgreja.trim()) {
-        <small class="aviso">Exibindo {{ igrejasFiltradas.length }} de {{ quantidadeIgrejas }} igreja(s) após o filtro por nome.</small>
-      }
+      <small class="aviso">
+        Exibindo {{ igrejasFiltradas.length }} igreja(s), em ordem de País, UF, Município, Subdivisão Local e nome.
+        Linhas em vermelho indicam igrejas sem unidade vinculada. Clique em "Ver unidades" para consultar
+        os conselhos e praesidia vinculados à igreja selecionada, listados abaixo.
+      </small>
     }
   </section>
 
@@ -129,25 +155,14 @@
           <p class="aviso">{{ criando ? 'Cadastre a igreja sem precisar vinculá-la a um conselho ou praesidium. Selecione País, UF e Município; para o Brasil, o CEP pode ser consultado.' : 'É permitido corrigir o CEP, a UF, o município e a subdivisão da igreja. Isso não altera automaticamente os endereços próprios das unidades legionárias.' }}</p>
           <div class="campos">
             <div class="campo largura-total"><label>Nome da Igreja/Paróquia/Sede *</label><input class="form-control" name="edNome" [(ngModel)]="formulario.nome" maxlength="180" required /></div>
-            <div class="campo largura-total"><label>País *</label><select class="form-select" name="edPais" [(ngModel)]="formulario.paisId" (ngModelChange)="aoTrocarPaisEdicao()" required><option value="">Selecione</option>@for (pais of paises; track pais.id) { <option [value]="pais.id">{{ pais.nome }}</option> }</select></div>
-            <div class="campo largura-total"><label>CEP / Código Postal</label><div class="cep-row"><input class="form-control" name="edCep" [ngModel]="formulario.codigoPostal" (ngModelChange)="aoAlterarCepFormulario($event)" placeholder="CEP / Código Postal" [disabled]="pesquisandoCep" /><button class="btn btn-outline-primary" type="button" (click)="pesquisarCep()" [disabled]="pesquisandoCep || !formulario.paisId || !formulario.codigoPostal.trim()">{{ pesquisandoCep ? 'Pesquisando...' : 'Pesquisar CEP' }}</button></div>
-              <small class="aviso">Para CEP brasileiro, ao completar 8 dígitos a consulta é realizada automaticamente. UF, Município e Subdivisão Local são selecionados conforme o resultado. Logradouro e Bairro/Distrito são preenchidos somente quando estiverem vazios.</small>
-              @if (cepResultados.length > 1) { <select class="form-select" name="cepOcorrencia" [ngModel]="''" (ngModelChange)="escolherCep($event)"><option value="">Selecione a ocorrência / RA</option>@for (cep of cepResultados; track cep.id) {<option [value]="cep.id">{{ cep.logradouro || cep.codigoPostal }} — {{ cep.municipioNome }} — {{ cep.subdivisaoLocalNome || 'Sem RA' }}</option>}</select> }
-              @if (avisoCep) { <small class="aviso">{{ avisoCep }}</small> }
-            </div>
+            <div class="campo"><label>País *</label><select class="form-select" name="edPais" [(ngModel)]="formulario.paisId" (ngModelChange)="aoTrocarPaisEdicao()" required><option value="">Selecione</option>@for (pais of paises; track pais.id) { <option [value]="pais.id">{{ pais.nome }}</option> }</select></div>
             <div class="campo"><label>UF / Divisão Administrativa *</label><select class="form-select" name="edUf" [(ngModel)]="formulario.ufId" (ngModelChange)="aoTrocarUfEdicao()" required><option value="">Selecione</option>@for (uf of edicaoUfs; track uf.id) { <option [value]="uf.id">{{ uf.nome }}</option> }</select></div>
             <div class="campo"><label>Município / Localidade *</label><select class="form-select" name="edMunicipio" [(ngModel)]="formulario.municipioId" (ngModelChange)="aoTrocarMunicipioEdicao()" required><option value="">Selecione</option>@for (m of edicaoMunicipios; track m.id) { <option [value]="m.id">{{ m.nome }}</option> }</select></div>
             <div class="campo"><label>Subdivisão Local</label><select class="form-select" name="edSubdivisao" [(ngModel)]="formulario.subdivisaoLocalId"><option value="">Não informada / Não se aplica</option>@for (ra of edicaoSubdivisoes; track ra.id) { <option [value]="ra.id">{{ ra.nome }}</option> }</select></div>
-            @if (cepSemRaMapeada && formulario.subdivisaoLocalId) {
-              <div class="campo largura-total">
-                <label class="form-check-label">
-                  <input type="checkbox" class="form-check-input" name="cadastrarVinculoCepRa"
-                         [(ngModel)]="cadastrarVinculoCepRa" />
-                  Registrar este CEP como pertencente à RA selecionada (somente administrador global)
-                </label>
-                <small class="aviso">A associação será salva no catálogo de CEPs após validação do Backend. Não altera outras igrejas ou unidades.</small>
-              </div>
-            }
+            <div class="campo largura-total"><label>CEP / Código Postal</label><div class="cep-row"><input class="form-control" name="edCep" [(ngModel)]="formulario.codigoPostal" placeholder="CEP / Código Postal" /><button class="btn btn-outline-primary" type="button" (click)="pesquisarCep()" [disabled]="pesquisandoCep">{{ pesquisandoCep ? 'Pesquisando...' : 'Pesquisar CEP' }}</button></div>
+              @if (cepResultados.length > 1) { <select class="form-select" name="cepOcorrencia" [ngModel]="''" (ngModelChange)="escolherCep($event)"><option value="">Selecione a ocorrência / RA</option>@for (cep of cepResultados; track cep.id) {<option [value]="cep.id">{{ cep.logradouro || cep.codigoPostal }} — {{ cep.municipioNome }} — {{ cep.subdivisaoLocalNome || 'Sem RA' }}</option>}</select> }
+              @if (avisoCep) { <small class="aviso">{{ avisoCep }}</small> }
+            </div>
             <div class="campo"><label>Logradouro</label><input class="form-control" name="edLogradouro" [(ngModel)]="formulario.logradouro" /></div>
             <div class="campo"><label>Número</label><input class="form-control" name="edNumero" [(ngModel)]="formulario.numeroLogradouro" /></div>
             <div class="campo"><label>Complemento</label><input class="form-control" name="edComplemento" [(ngModel)]="formulario.complemento" /></div>
@@ -159,7 +174,7 @@
             <div class="campo"><label>E-mail</label><input class="form-control" type="email" name="edEmail" [(ngModel)]="formulario.email" /></div>
             <div class="campo"><label>Site</label><input class="form-control" name="edSite" [(ngModel)]="formulario.site" /></div>
           </div>
-          <div class="acoes"><button type="button" class="btn btn-outline-secondary" (click)="cancelarEdicao()" [disabled]="salvando">Cancelar</button><button class="btn btn-primary" type="submit" [disabled]="salvando || pesquisandoCep || !formulario.nome.trim() || !formulario.municipioId">{{ salvando ? 'Salvando...' : (criando ? 'Cadastrar Igreja' : 'Salvar alterações') }}</button></div>
+          <div class="acoes"><button type="button" class="btn btn-outline-secondary" (click)="cancelarEdicao()" [disabled]="salvando">Cancelar</button><button class="btn btn-primary" type="submit" [disabled]="salvando || !formulario.nome.trim() || !formulario.municipioId">{{ salvando ? 'Salvando...' : (criando ? 'Cadastrar Igreja' : 'Salvar alterações') }}</button></div>
         </form>
       }
     </section>

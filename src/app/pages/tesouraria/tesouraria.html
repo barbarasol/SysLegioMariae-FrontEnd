@@ -98,16 +98,35 @@
           @if (gestor && reuniao.status==='ABERTA'){<button type="button" class="secundario" (click)="fechar()">Fechar reunião</button>}</div>
       </div>
       @if (mostrarLancamento && podeSalvarLancamento) {
-        <form class="formulario" (ngSubmit)="salvarLancamento()"><h3>Nova receita ou despesa</h3>
+        <form class="formulario" (ngSubmit)="salvarLancamento()"><h3>{{ emEdicaoLancamento ? 'Editar lançamento #' + lancamentoEditandoId : 'Nova receita ou despesa' }}</h3>
           <p class="orientacao-data">Informe a data real do movimento, inclusive de meses anteriores. O valor será contabilizado no caixa desta reunião ({{reuniao.dataReuniao | date:'dd/MM/yyyy':'UTC'}}). Não são permitidas datas posteriores à reunião.</p>
           <div class="campos">
             <label>Data<input required type="date" name="dataLancamento" [(ngModel)]="form.dataLancamento" [max]="dataMaximaLancamento" /></label>
-            <label>Tipo<select name="tipo" [(ngModel)]="form.tipo" (ngModelChange)="form.categoriaId=''" required><option value="RECEITA">Receita</option><option value="DESPESA">Despesa</option></select></label>
+            <label>Tipo<select name="tipo" [(ngModel)]="form.tipo" (ngModelChange)="aoTrocarTipoLancamento()" required><option value="RECEITA">Receita</option><option value="DESPESA">Despesa</option></select></label>
             <label>Conta<select name="contaId" [(ngModel)]="form.contaId" required><option value="">Selecione a conta</option>@for(c of catalogos.contas;track c.id){<option [value]="c.id">{{c.nome}}</option>}</select></label>
-            <label>Categoria<select name="categoriaId" [(ngModel)]="form.categoriaId" required><option value="">Selecione a categoria</option>@for(c of categorias;track c.id){<option [value]="c.id">{{c.grupo}} — {{c.nome}}</option>}</select></label>
+            <label>Categoria<select name="categoriaId" [(ngModel)]="form.categoriaId" (ngModelChange)="aoTrocarCategoria()" required><option value="">Selecione a categoria</option>@for(c of categorias;track c.id){<option [value]="c.id">{{c.grupo}} — {{c.nome}}</option>}</select></label>
+            @if (emEdicaoLancamento) {
+              <label class="largo">Fonte pagadora / recebedora
+                <input [value]="contraparteEdicaoNome" disabled title="Para alterar a fonte, cancele este lançamento e registre outro." />
+              </label>
+            } @else {
             <label>Fonte pagadora / recebedora<select name="origem" [(ngModel)]="form.origem"><option value="CADASTRADA">Fonte já cadastrada</option><option value="UNIDADE">Unidade legionária (superior ou subordinada)</option><option value="FORNECEDOR">Fornecedor externo</option></select></label>
             @if (form.origem==='CADASTRADA'){<label>Fonte cadastrada<select name="contraparteId" [(ngModel)]="form.contraparteId" required><option value="">Selecione</option>@for(c of catalogos.contrapartes;track c.id){<option [value]="c.id">{{c.nome}}</option>}</select></label>}
-            @if (form.origem==='UNIDADE'){<label>Unidade relacionada<select name="unidadeRelacionadaId" [(ngModel)]="form.unidadeRelacionadaId" required><option value="">Selecione</option>@for(u of catalogos.unidades;track u.id){<option [value]="u.id">{{u.nome}}</option>}</select></label>}
+            @if (form.origem==='UNIDADE') {
+              <label class="largo">Unidade relacionada
+                <select name="unidadeRelacionadaId" [(ngModel)]="form.unidadeRelacionadaId" required>
+                  <option value="">Selecione</option>
+                  @for (u of catalogos.unidades; track u.id) {
+                    <option [value]="u.id">{{u.descricao || u.nome}}</option>
+                  }
+                </select>
+              </label>
+              @if (unidadeRelacionadaSelecionada) {
+                <div class="largo unidade-relacionada-detalhes" role="status">
+                  <strong>Unidade selecionada:</strong> {{unidadeRelacionadaSelecionada}}
+                </div>
+              }
+            }
             @if (form.origem==='FORNECEDOR') {
               <label>Fornecedor cadastrado
                 <select name="fornecedorSelecionadoId" [(ngModel)]="fornecedorSelecionadoId" required>
@@ -174,16 +193,22 @@
                 }
               </div>
             }
+            }
             <label>Valor (R$)<input required type="number" name="valor" min="0.01" step="0.01" [(ngModel)]="form.valor" /></label>
             <label>Forma de pagamento<select name="forma" [(ngModel)]="form.formaPagamento"><option value="DINHEIRO">Dinheiro</option><option value="PIX">Pix</option><option value="TRANSFERENCIA">Transferência</option><option value="BOLETO">Boleto</option><option value="CARTAO">Cartão</option><option value="CHEQUE">Cheque</option><option value="OUTRA">Outra</option></select></label>
-            <label class="largo">Finalidade<input name="finalidade" [(ngModel)]="form.finalidade" required maxlength="3000" /></label>
+            <label class="largo">Finalidade<input name="finalidade" [(ngModel)]="form.finalidade" required maxlength="3000" placeholder="Selecione uma categoria ou descreva a finalidade" /><small>Preenchida pela categoria, podendo ser alterada manualmente.</small></label>
             <label class="largo">Observação<input name="observacao" [(ngModel)]="form.observacao" /></label>
-          </div><div class="acoes"><button [disabled]="salvando||!form.contaId||!form.categoriaId||!dataLancamentoValida||(form.origem==='FORNECEDOR'&&!fornecedorSelecionadoId)" type="submit">Salvar lançamento</button><button type="button" class="secundario" (click)="mostrarLancamento=false">Cancelar</button></div>
+          </div><div class="acoes"><button [disabled]="salvando||!form.contaId||!form.categoriaId||!finalidadeLancamentoValida||!dataLancamentoValida||(!emEdicaoLancamento&&form.origem==='FORNECEDOR'&&!fornecedorSelecionadoId)" type="submit">{{ emEdicaoLancamento ? 'Atualizar lançamento' : 'Salvar lançamento' }}</button><button type="button" class="secundario" (click)="cancelarEdicaoLancamento()">Cancelar</button></div>
         </form>
       }
-      <div class="tabela"><table><thead><tr><th>Data</th><th>Tipo</th><th>Categoria</th><th>Pagador/Recebedor</th><th>Finalidade</th><th>Conta</th><th>Valor</th></tr></thead><tbody>
-        @for (l of lancamentos;track l.id){<tr><td>{{l.data | date:'dd/MM/yyyy':'UTC'}}</td><td>{{l.tipo}}</td><td>{{l.categoria}}</td><td>{{l.contraparte}}</td><td>{{l.finalidade}}</td><td>{{l.conta}}</td><td [class.receita]="l.tipo==='RECEITA'" [class.despesa]="l.tipo==='DESPESA'">{{moeda(l.valor)}}</td></tr>}
-        @if(lancamentos.length===0){<tr><td colspan="7">Ainda não há lançamentos para esta reunião.</td></tr>}
+      <div class="tabela"><table><thead><tr><th>Ordem</th><th>Data</th><th>Tipo</th><th>Categoria</th><th>Pagador/Recebedor</th><th>Finalidade</th><th>Conta</th><th>Valor</th><th>Ações</th></tr></thead><tbody>
+        @for (l of lancamentos;track l.id;let ordem=$index){<tr [class.lancamento-cancelado]="l.situacao==='CANCELADO'"><td>{{ ordem + 1 }}</td><td>{{l.data | date:'dd/MM/yyyy':'UTC'}}</td><td>{{l.tipo}} @if (l.situacao==='CANCELADO') { <span class="situacao-cancelado">Cancelado</span> }</td><td>{{l.categoria}}</td><td>{{l.contraparte}}</td><td>{{l.finalidade}}</td><td>{{l.conta}}</td><td [class.receita]="l.tipo==='RECEITA'" [class.despesa]="l.tipo==='DESPESA'">{{moeda(l.valor)}}</td><td>
+          @if (podeSalvarLancamento && l.situacao==='CONFIRMADO') {
+            <button type="button" class="secundario" (click)="editarLancamento(l)" [disabled]="salvando">Editar</button>
+            <button type="button" class="secundario" (click)="excluirLancamento(l)" [disabled]="salvando">Excluir</button>
+          }
+        </td></tr>}
+        @if(lancamentos.length===0){<tr><td colspan="9">Ainda não há lançamentos para esta reunião.</td></tr>}
       </tbody></table></div></section>
     }
   }

@@ -42,21 +42,19 @@ export class IgrejasSedes implements OnInit {
   subdivisaoLocalId = '';
   igrejaId = '';
   filtroIgreja = '';
+  filtroVinculoUnidade: 'todos' | 'com' | 'sem' = 'todos';
   igrejaSelecionada: IgrejaOpcao | null = null;
   unidadesVinculadas: UnidadeVinculadaIgreja[] = [];
   podeEditar = false;
   editando = false;
   criando = false;
   pesquisaExecutada = false;
-  quantidadeIgrejas = 0;
   pesquisando = false;
   carregandoDetalhes = false;
   salvando = false;
   pesquisandoCep = false;
   cepResultados: CodigoPostalOpcao[] = [];
   avisoCep = '';
-  cadastrarVinculoCepRa = false;
-  cepSemRaMapeada = false;
   erro = '';
   formulario: FormularioIgreja = this.criarFormulario();
   edicaoUfs: UfOpcao[] = [];
@@ -65,7 +63,6 @@ export class IgrejasSedes implements OnInit {
   private buscaSeq = 0;
   private edicaoSeq = 0;
   private cepSeq = 0;
-  private cepPesquisaTimer: ReturnType<typeof setTimeout> | null = null;
   private detalheSeq = 0;
 
   constructor(
@@ -81,38 +78,70 @@ export class IgrejasSedes implements OnInit {
     });
   }
 
-  /**
-   * Ordenação da tabela: UF → Município → Subdivisão Local → Igreja.
-   * A ausência de subdivisão é exibida depois das subdivisões cadastradas.
-   * O filtro por nome não altera a ordem geográfica dos resultados.
-   */
+  /** Total de unidades ativas retornado pela API (sem confundir ausente com zero). */
+  totalUnidadesDaIgreja(igreja: IgrejaOpcao): number | null {
+    // Compatibilidade com respostas camelCase e snake_case.
+    const dados = igreja as IgrejaOpcao & {
+      total_conselhos?: number | string | null;
+      total_praesidia?: number | string | null;
+    };
+    const conselhos = dados.totalConselhos ?? dados.total_conselhos;
+    const praesidia = dados.totalPraesidia ?? dados.total_praesidia;
+    if (conselhos == null || praesidia == null ||
+        String(conselhos).trim() === '' || String(praesidia).trim() === '') {
+      return null;
+    }
+    const totalConselhos = Number(conselhos);
+    const totalPraesidia = Number(praesidia);
+    return Number.isFinite(totalConselhos) && Number.isFinite(totalPraesidia)
+      ? totalConselhos + totalPraesidia
+      : null;
+  }
+
+  get totalIgrejasSemContagem(): number {
+    if (this.filtroVinculoUnidade === 'todos') return 0;
+    return this.igrejas.filter(i => this.totalUnidadesDaIgreja(i) === null).length;
+  }
+
+  /** Nome do país para apresentação e ordenação das igrejas. */
+  nomePaisDaIgreja(igreja: IgrejaOpcao): string {
+    const nomeDaApi = (igreja as IgrejaOpcao & { paisNome?: string | null }).paisNome;
+    return nomeDaApi?.trim() ||
+      this.paises.find(p => p.id === igreja.paisId)?.nome || 'Não informado';
+  }
+
+  /** Ordem: país, UF, município, subdivisão e nome da igreja/sede. */
   get igrejasFiltradas(): IgrejaOpcao[] {
     const filtro = this.normalizar(this.filtroIgreja);
-    const filtradas = filtro
-      ? this.igrejas.filter(igreja => this.normalizar(igreja.nome).includes(filtro))
-      : this.igrejas;
-
-    const comparar = (a: string | null | undefined, b: string | null | undefined): number =>
-      String(a ?? '').trim().localeCompare(String(b ?? '').trim(), 'pt-BR', {
-        sensitivity: 'base',
-        numeric: true
-      });
-
-    const compararSubdivisao = (a: string | null | undefined, b: string | null | undefined): number => {
-      const valorA = String(a ?? '').trim();
-      const valorB = String(b ?? '').trim();
-      if (!valorA && valorB) return 1;
-      if (valorA && !valorB) return -1;
-      return comparar(valorA, valorB);
-    };
-
-    return [...filtradas].sort((a, b) =>
-      comparar(a.ufNome || a.ufSigla, b.ufNome || b.ufSigla) ||
-      comparar(a.municipioNome, b.municipioNome) ||
-      compararSubdivisao(a.subdivisaoLocalNome, b.subdivisaoLocalNome) ||
-      comparar(a.nome, b.nome) ||
-      comparar(a.id, b.id)
+    const comparar = (a: string, b: string): number =>
+      a.localeCompare(b, 'pt-BR', { sensitivity: 'base', numeric: true });
+    return this.igrejas.filter(i => {
+      if (filtro && !this.normalizar(i.nome).includes(filtro)) return false;
+      if (this.filtroVinculoUnidade === 'todos') return true;
+      const total = this.totalUnidadesDaIgreja(i);
+      if (total === null) return false;
+      return this.filtroVinculoUnidade === 'sem' ? total === 0 : total > 0;
+    }).sort((a, b) =>
+      comparar(this.nomePaisDaIgreja(a), this.nomePaisDaIgreja(b)) ||
+      comparar(a.ufNome || a.ufSigla || '', b.ufNome || b.ufSigla || '') ||
+      comparar(a.municipioNome || '', b.municipioNome || '') ||
+      comparar(a.subdivisaoLocalNome || '', b.subdivisaoLocalNome || '') ||
+      comparar(a.nome, b.nome) || comparar(a.id, b.id)
     );
+  }
+
+  aoTrocarFiltroVinculo(): void {
+    this.erro = '';
+    // Remove uma seleção que deixou de fazer parte do filtro atual.
+    if (this.igrejaId && !this.igrejasFiltradas.some(i => i.id === this.igrejaId)) {
+      ++this.detalheSeq;
+      this.igrejaId = '';
+      this.igrejaSelecionada = null;
+      this.unidadesVinculadas = [];
+      this.podeEditar = false;
+      this.editando = false;
+      this.criando = false;
+    }
   }
 
   private normalizar(v: unknown): string {
@@ -144,8 +173,6 @@ export class IgrejasSedes implements OnInit {
     this.editando = false;
     this.criando = false;
     this.filtroIgreja = '';
-    this.quantidadeIgrejas = 0;
-    this.pesquisaExecutada = false;
     ++this.detalheSeq;
   }
 
@@ -207,13 +234,6 @@ export class IgrejasSedes implements OnInit {
     this.pesquisando = true;
     this.pesquisaExecutada = true;
     this.erro = '';
-    this.igrejas = [];
-    this.quantidadeIgrejas = 0;
-    this.igrejaId = '';
-    this.igrejaSelecionada = null;
-    this.unidadesVinculadas = [];
-    this.podeEditar = false;
-    this.editando = false;
     try {
       const lista = await firstValueFrom(
         this.cadastro.listarIgrejas(
@@ -225,7 +245,6 @@ export class IgrejasSedes implements OnInit {
       );
       if (seq !== this.buscaSeq) return;
       this.igrejas = [...lista].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-      this.quantidadeIgrejas = this.igrejas.length;
       // Atualização da pesquisa não deve preservar uma igreja de outro recorte.
       if (!this.igrejas.some(i => i.id === this.igrejaId)) {
         this.igrejaId = '';
@@ -237,6 +256,12 @@ export class IgrejasSedes implements OnInit {
       }
     } catch (erro) { if (seq === this.buscaSeq) this.mostrarErro(erro, 'Erro ao pesquisar igrejas.'); }
     finally { if (seq === this.buscaSeq) this.pesquisando = false; this.cdr.detectChanges(); }
+  }
+
+  /** Abre os vínculos da igreja diretamente pela tabela de resultados. */
+  async visualizarUnidadesDaIgreja(igrejaId: string): Promise<void> {
+    this.igrejaId = igrejaId;
+    await this.selecionarIgreja();
   }
 
   async selecionarIgreja(): Promise<void> {
@@ -254,30 +279,19 @@ export class IgrejasSedes implements OnInit {
         permissao: this.cadastro.permissaoEdicaoIgreja(this.igrejaId)
       }));
       if (seq !== this.detalheSeq) return;
-      this.unidadesVinculadas = resultado.unidades;
+      this.unidadesVinculadas = [...resultado.unidades].sort((a, b) =>
+        a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base', numeric: true }) ||
+        a.tipoNome.localeCompare(b.tipoNome, 'pt-BR', { sensitivity: 'base' })
+      );
       this.podeEditar = resultado.permissao.podeEditar;
     } catch (erro) { if (seq === this.detalheSeq) this.mostrarErro(erro, 'Erro ao carregar os vínculos da igreja.'); }
     finally { if (seq === this.detalheSeq) this.carregandoDetalhes = false; this.cdr.detectChanges(); }
-  }
-
-  /** Ação de cada linha: carrega a igreja, consulta a autorização e abre a edição. */
-  async editarIgrejaDaLista(id: string): Promise<void> {
-    if (this.pesquisando || this.carregandoDetalhes || this.salvando) return;
-    this.igrejaId = id;
-    await this.selecionarIgreja();
-    if (!this.igrejaSelecionada || this.igrejaSelecionada.id !== id) return;
-    if (!this.podeEditar) {
-      this.toast.erro('Seu perfil não possui permissão para editar esta Igreja/Paróquia/Sede.');
-      return;
-    }
-    await this.iniciarEdicao();
   }
 
   iniciarNovaIgreja(): void {
     ++this.detalheSeq;
     ++this.edicaoSeq;
     ++this.cepSeq;
-    this.limparTimerCep();
     this.igrejaId = '';
     this.igrejaSelecionada = null;
     this.unidadesVinculadas = [];
@@ -296,8 +310,6 @@ export class IgrejasSedes implements OnInit {
     this.edicaoMunicipios = [...this.municipios];
     this.edicaoSubdivisoes = [...this.subdivisoes];
     this.avisoCep = '';
-    this.cadastrarVinculoCepRa = false;
-    this.cepSemRaMapeada = false;
     this.cepResultados = [];
     this.cdr.detectChanges();
   }
@@ -306,8 +318,6 @@ export class IgrejasSedes implements OnInit {
     if (!this.podeEditar || !this.igrejaSelecionada) return;
     const i = this.igrejaSelecionada;
     const seq = ++this.edicaoSeq;
-    ++this.cepSeq;
-    this.limparTimerCep();
     const paisId = i.paisId || this.paisId;
     const ufId = i.ufId || this.ufId;
     const municipioId = i.municipioId || this.municipioId;
@@ -323,8 +333,6 @@ export class IgrejasSedes implements OnInit {
     this.edicaoMunicipios = [];
     this.edicaoSubdivisoes = [];
     this.avisoCep = '';
-    this.cadastrarVinculoCepRa = false;
-    this.cepSemRaMapeada = false;
     this.cepResultados = [];
     this.editando = true;
     this.cdr.detectChanges();
@@ -354,7 +362,6 @@ export class IgrejasSedes implements OnInit {
   cancelarEdicao(): void {
     ++this.edicaoSeq;
     ++this.cepSeq;
-    this.limparTimerCep();
     this.editando = false;
     this.criando = false;
     this.cepResultados = [];
@@ -362,10 +369,6 @@ export class IgrejasSedes implements OnInit {
   }
 
   async aoTrocarPaisEdicao(): Promise<void> {
-    this.limparTimerCep();
-    ++this.cepSeq;
-    this.cepResultados = [];
-    this.avisoCep = '';
     const seq = ++this.edicaoSeq;
     this.formulario.ufId = '';
     this.formulario.municipioId = '';
@@ -404,38 +407,7 @@ export class IgrejasSedes implements OnInit {
     this.cdr.detectChanges();
   }
 
-  private limparTimerCep(): void {
-    if (this.cepPesquisaTimer !== null) {
-      clearTimeout(this.cepPesquisaTimer);
-      this.cepPesquisaTimer = null;
-    }
-  }
-
-  /** Consulta automática quando o CEP brasileiro atinge 8 dígitos. */
-  aoAlterarCepFormulario(valor: string): void {
-    this.limparTimerCep();
-    ++this.cepSeq; // invalida respostas de uma pesquisa anterior
-    this.cepResultados = [];
-    this.avisoCep = '';
-    this.cadastrarVinculoCepRa = false;
-    this.cepSemRaMapeada = false;
-    const pais = this.paises.find(item => item.id === this.formulario.paisId);
-    const ehBrasil = String(pais?.sigla ?? '').toUpperCase() === 'BR';
-    const texto = String(valor ?? '');
-    const numeros = texto.replace(/\D/g, '').slice(0, 8);
-    this.formulario.codigoPostal = ehBrasil
-      ? (numeros.length > 5 ? `${numeros.slice(0, 5)}-${numeros.slice(5)}` : numeros)
-      : texto.slice(0, 20);
-    if (ehBrasil && numeros.length === 8) {
-      this.cepPesquisaTimer = setTimeout(() => {
-        this.cepPesquisaTimer = null;
-        void this.pesquisarCep();
-      }, 300);
-    }
-  }
-
   async pesquisarCep(): Promise<void> {
-    this.limparTimerCep();
     const seq = ++this.cepSeq;
     const codigo = this.formulario.codigoPostal.trim();
     if (!codigo || !this.formulario.paisId) {
@@ -454,7 +426,7 @@ export class IgrejasSedes implements OnInit {
       if (!resultado.encontrado || !resultado.resultados.length) {
         this.avisoCep = 'CEP não localizado automaticamente. Verifique os campos informados.';
       } else if (resultado.resultados.length === 1) {
-        await this.aplicarCep(resultado.resultados[0], seq);
+        await this.aplicarCep(resultado.resultados[0]);
       } else {
         this.avisoCep = 'Selecione o endereço ou a Região Administrativa correspondente.';
       }
@@ -464,39 +436,33 @@ export class IgrejasSedes implements OnInit {
 
   async escolherCep(id: string): Promise<void> {
     const encontrado = this.cepResultados.find(item => item.id === id);
-    if (encontrado) await this.aplicarCep(encontrado, this.cepSeq);
+    if (encontrado) await this.aplicarCep(encontrado);
   }
 
-  private async aplicarCep(cep: CodigoPostalOpcao, consultaSeq: number): Promise<void> {
-    if (consultaSeq !== this.cepSeq) return;
+  private async aplicarCep(cep: CodigoPostalOpcao): Promise<void> {
     const seq = ++this.edicaoSeq;
+    this.formulario.codigoPostal = cep.codigoPostal;
+    this.formulario.logradouro = cep.logradouro ?? this.formulario.logradouro;
+    this.formulario.bairro = cep.bairro ?? this.formulario.bairro;
+    this.cepResultados = [];
     this.avisoCep = '';
     // Resolver os catálogos em ordem: País -> UF -> Município -> RA.
     try {
       const paisId = cep.paisId || this.formulario.paisId;
       const ufs = await firstValueFrom(this.cadastro.listarUfs(paisId));
-      if (seq !== this.edicaoSeq || consultaSeq !== this.cepSeq) return;
+      if (seq !== this.edicaoSeq) return;
       const uf = ufs.find(u => u.id === cep.ufId) ?? ufs.find(u =>
         this.normalizar(u.sigla) === this.normalizar(cep.ufSigla));
       if (!uf) throw new Error('UF não localizada no catálogo.');
       const municipios = await firstValueFrom(this.cadastro.listarMunicipios(uf.id));
-      if (seq !== this.edicaoSeq || consultaSeq !== this.cepSeq) return;
+      if (seq !== this.edicaoSeq) return;
       const municipio = municipios.find(m => m.id === cep.municipioId) ?? municipios.find(m =>
         this.normalizar(m.nome) === this.normalizar(cep.municipioNome));
       if (!municipio) throw new Error('Município não localizado no catálogo.');
       const subdivisoes = await firstValueFrom(this.cadastro.listarSubdivisoesLocais(municipio.id));
-      if (seq !== this.edicaoSeq || consultaSeq !== this.cepSeq) return;
+      if (seq !== this.edicaoSeq) return;
       const ra = subdivisoes.find(s => s.id === cep.subdivisaoLocalId) ?? subdivisoes.find(s =>
         this.normalizar(s.nome) === this.normalizar(cep.subdivisaoLocalNome));
-      this.formulario.codigoPostal = cep.codigoPostal;
-      // Preservar alterações já informadas pelo usuário nos campos de endereço.
-      if (!this.formulario.logradouro.trim() && cep.logradouro?.trim()) {
-        this.formulario.logradouro = cep.logradouro;
-      }
-      if (!this.formulario.bairro.trim() && cep.bairro?.trim()) {
-        this.formulario.bairro = cep.bairro;
-      }
-      this.cepResultados = [];
       this.edicaoUfs = ufs;
       this.edicaoMunicipios = municipios;
       this.edicaoSubdivisoes = subdivisoes;
@@ -504,12 +470,10 @@ export class IgrejasSedes implements OnInit {
       this.formulario.ufId = uf.id;
       this.formulario.municipioId = municipio.id;
       this.formulario.subdivisaoLocalId = ra?.id ?? '';
-      this.cepSemRaMapeada = !ra && this.normalizar(uf.sigla) === 'DF' && this.normalizar(municipio.nome) === 'BRASILIA';
-      this.cadastrarVinculoCepRa = false;
       this.avisoCep = ra ? 'CEP, Município e Subdivisão Local identificados.' :
         'CEP e Município identificados. Confira a Subdivisão Local antes de salvar.';
     } catch (erro) {
-      if (seq !== this.edicaoSeq || consultaSeq !== this.cepSeq) return;
+      if (seq !== this.edicaoSeq) return;
       this.avisoCep = erro instanceof Error ? erro.message : 'Confira manualmente a localização.';
     }
     this.cdr.detectChanges();
@@ -526,7 +490,6 @@ export class IgrejasSedes implements OnInit {
       nome: f.nome.trim(), padre: f.padre.trim() || null,
       municipioId: f.municipioId, subdivisaoLocalId: f.subdivisaoLocalId || null,
       codigoPostal: f.codigoPostal.trim() || null,
-      cadastrarVinculoCepRa: this.cepSemRaMapeada && this.cadastrarVinculoCepRa,
       logradouro: f.logradouro.trim() || null, bairro: f.bairro.trim() || null,
       numeroLogradouro: f.numeroLogradouro.trim() || null,
       complemento: f.complemento.trim() || null,

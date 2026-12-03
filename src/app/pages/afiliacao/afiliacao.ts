@@ -40,6 +40,8 @@ export class Afiliacao implements OnInit {
   unidadesDoTipo: UnidadeEstrutura[] = [];
   estruturaVisivel: UnidadeLinha[] = [];
   linhasTabela: LinhaTabelaConsolidada[] = [];
+  /** Numeração sequencial por tipo, reiniciada a cada reordenação/filtro. */
+  private numerosPorUnidade = new Map<string, number>();
   readonly colunasNumeros = COLUNAS_ESTRUTURA;
 
   tipoSelecionado = '';
@@ -47,7 +49,7 @@ export class Afiliacao implements OnInit {
   unidadeSelecionada: UnidadeEstrutura | null = null;
   // Exibição padrão: superior -> descendentes, e irmãos por UF, tipo e nome.
   // A opção de visão global por UF permanece disponível no seletor.
-  modoOrdenacao: 'estado' | 'hierarquia' = 'hierarquia';
+  modoOrdenacao: 'estado' | 'hierarquia' | 'hierarquia_tipo' = 'hierarquia';
 
   carregando = false;
   erroCarregamento = '';
@@ -391,7 +393,8 @@ export class Afiliacao implements OnInit {
     visitados: Set<string>,
     ignorarRaizes?: Set<string>
   ): void {
-    const filhos = this.filhosPorPai.get(paiId) ?? [];
+    const filhos = [...(this.filhosPorPai.get(paiId) ?? [])]
+      .sort((a, b) => this.compararEstrutura(a, b));
 
     for (const filho of filhos) {
       if (
@@ -418,8 +421,27 @@ export class Afiliacao implements OnInit {
     this.linhasTabela = montarLinhasConsolidadas(
       this.estruturaVisivel,
       this.unidades,
-      this.modoOrdenacao
+      this.modoOrdenacao === 'estado' ? 'estado' : 'hierarquia'
     );
+
+    // Cada tipo tem seu contador próprio: COMITIUM 01, 02...;
+    // CURIA 01, 02...; PRAESIDIUM 01, 02... .
+    // Não contar subtotais e não modificar a identificação persistida.
+    this.numerosPorUnidade.clear();
+    const contadores = new Map<string, number>();
+    for (const linha of this.linhasTabela) {
+      if (linha.tipo !== 'unidade' || !linha.unidade) continue;
+      const tipo = String(linha.unidade.tipo ?? '').trim().toUpperCase();
+      const proximo = (contadores.get(tipo) ?? 0) + 1;
+      contadores.set(tipo, proximo);
+      this.numerosPorUnidade.set(String(linha.unidade.id), proximo);
+    }
+  }
+
+  /** Exibe 01, 02... dentro de cada categoria, sem misturar contadores. */
+  numeroOrdemDaUnidade(unidade: { id: string }): string {
+    return String(this.numerosPorUnidade.get(String(unidade.id)) ?? 0)
+      .padStart(2, '0');
   }
 
   /** A tabela consolidada usa UnidadeLinhaTabela, uma projeção da estrutura.
@@ -455,15 +477,19 @@ export class Afiliacao implements OnInit {
   private compararEstrutura(a: UnidadeEstrutura, b: UnidadeEstrutura): number {
     // Apenas unidades IRMÃS são comparadas aqui. A árvore de filiação
     // (unidadeSuperiorId) é percorrida recursivamente, sem misturar ramos.
-    // Critério dentro do mesmo superior: UF -> tipo de conselho -> nome.
+    // Dentro do mesmo superior: priorizar tipo ou UF conforme a opção.
     const ufA = (a.ufSigla || a.estadoRegiao || '').trim();
     const ufB = (b.ufSigla || b.estadoRegiao || '').trim();
     const uf = ufA.localeCompare(ufB, 'pt-BR', { sensitivity: 'base' });
-    if (uf !== 0) return uf;
+    const tipo = this.indiceTipo(a.tipo) - this.indiceTipo(b.tipo);
 
-    const tipoA = this.indiceTipo(a.tipo);
-    const tipoB = this.indiceTipo(b.tipo);
-    if (tipoA !== tipoB) return tipoA - tipoB;
+    if (this.modoOrdenacao === 'hierarquia_tipo') {
+      if (tipo !== 0) return tipo;
+      if (uf !== 0) return uf;
+    } else {
+      if (uf !== 0) return uf;
+      if (tipo !== 0) return tipo;
+    }
 
     // Tipos não previstos no catálogo também ficam agrupados entre si.
     const nomeTipo = (a.tipoNome || a.tipo).localeCompare(
