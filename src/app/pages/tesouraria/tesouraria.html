@@ -110,22 +110,78 @@
                 <input [value]="contraparteEdicaoNome" disabled title="Para alterar a fonte, cancele este lançamento e registre outro." />
               </label>
             } @else {
-            <label>Fonte pagadora / recebedora<select name="origem" [(ngModel)]="form.origem"><option value="CADASTRADA">Fonte já cadastrada</option><option value="UNIDADE">Unidade legionária (superior ou subordinada)</option><option value="FORNECEDOR">Fornecedor externo</option></select></label>
+            <label>Fonte pagadora / recebedora<select name="origem" [(ngModel)]="form.origem" (ngModelChange)="aoTrocarOrigemLancamento()"><option value="CADASTRADA">Fonte já cadastrada</option><option value="UNIDADE">Unidade legionária (superior ou subordinada)</option><option value="FORNECEDOR">Fornecedor externo</option></select></label>
             @if (form.origem==='CADASTRADA'){<label>Fonte cadastrada<select name="contraparteId" [(ngModel)]="form.contraparteId" required><option value="">Selecione</option>@for(c of catalogos.contrapartes;track c.id){<option [value]="c.id">{{c.nome}}</option>}</select></label>}
             @if (form.origem==='UNIDADE') {
-              <label class="largo">Unidade relacionada
-                <select name="unidadeRelacionadaId" [(ngModel)]="form.unidadeRelacionadaId" required>
-                  <option value="">Selecione</option>
-                  @for (u of catalogos.unidades; track u.id) {
-                    <option [value]="u.id">{{u.descricao || u.nome}}</option>
-                  }
-                </select>
-              </label>
-              @if (unidadeRelacionadaSelecionada) {
-                <div class="largo unidade-relacionada-detalhes" role="status">
-                  <strong>Unidade selecionada:</strong> {{unidadeRelacionadaSelecionada}}
+              <div class="largo pesquisa-unidade-relacionada">
+                <label for="pesquisaNomeUnidade">Pesquisar unidade relacionada pelo nome</label>
+                <div class="pesquisa-unidade-campos">
+                  <input id="pesquisaNomeUnidade" name="nomePesquisaUnidade"
+                         [(ngModel)]="nomePesquisaUnidade"
+                         (ngModelChange)="aoDigitarNomeUnidade()"
+                         (keydown.enter)="$event.preventDefault(); pesquisarUnidadesRelacionadas()"
+                         type="search" maxlength="200" autocomplete="off"
+                         placeholder="Ex.: ARCA DA ALIANÇA" />
+                  <button type="button" (click)="pesquisarUnidadesRelacionadas()"
+                          [disabled]="pesquisandoUnidades || salvando || nomePesquisaUnidade.trim().length < 2">
+                    {{pesquisandoUnidades ? 'Pesquisando...' : 'Pesquisar'}}
+                  </button>
                 </div>
-              }
+                <small>Informe pelo menos dois caracteres. A pesquisa retorna até 60 unidades por vez.</small>
+                @if (erroPesquisaUnidade) {
+                  <div class="alerta erro" role="alert">{{erroPesquisaUnidade}}</div>
+                }
+                @if (pesquisandoUnidades) {
+                  <p role="status">Buscando unidades legionárias...</p>
+                }
+                @if (pesquisaUnidadeRealizada && resultadosPesquisaUnidade.length === 0) {
+                  <p role="status">Nenhuma unidade encontrada. Tente outro nome ou parte dele.</p>
+                }
+                @if (pesquisaUnidadeRealizada && resultadosPesquisaUnidade.length > 0) {
+                  <div class="tabela tabela-unidades-pesquisa" role="region" aria-label="Unidades encontradas">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Nome da unidade</th>
+                          <th>Tipo</th>
+                          <th>Município - UF</th>
+                          <th>RA / Subdivisão</th>
+                          <th>Selecionar</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (u of resultadosPesquisaUnidade; track u.id) {
+                          <tr [class.unidade-pesquisa-selecionada]="form.unidadeRelacionadaId === u.id">
+                            <td>{{u.nome}}</td>
+                            <td>{{u.tipoUnidade || 'Não informado'}}</td>
+                            <td>{{u.municipioNome || 'Município não informado'}} - {{u.ufSigla || 'UF não informada'}}</td>
+                            <td>{{formatarSubdivisaoUnidade(u)}}</td>
+                            <td>
+                              <button type="button" class="secundario"
+                                      (click)="selecionarUnidadeRelacionada(u)"
+                                      [disabled]="salvando">
+                                {{form.unidadeRelacionadaId === u.id ? 'Selecionada' : 'Selecionar'}}
+                              </button>
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                  @if (resultadosPesquisaUnidade.length === 60) {
+                    <small>Exibindo os primeiros 60 resultados. Refine a pesquisa para encontrar outras unidades.</small>
+                  }
+                }
+                @if (unidadeRelacionadaEscolhida) {
+                  <div class="unidade-relacionada-detalhes" role="status">
+                    <strong>Unidade selecionada:</strong>
+                    {{unidadeRelacionadaEscolhida.nome}} —
+                    {{unidadeRelacionadaEscolhida.tipoUnidade || 'Tipo não informado'}} —
+                    {{unidadeRelacionadaEscolhida.municipioNome || 'Município não informado'}}-{{unidadeRelacionadaEscolhida.ufSigla || 'UF não informada'}} —
+                    {{formatarSubdivisaoUnidade(unidadeRelacionadaEscolhida)}}
+                  </div>
+                }
+              </div>
             }
             @if (form.origem==='FORNECEDOR') {
               <label>Fornecedor cadastrado
@@ -194,11 +250,11 @@
               </div>
             }
             }
-            <label>Valor (R$)<input required type="number" name="valor" min="0.01" step="0.01" [(ngModel)]="form.valor" /></label>
+            <label>Valor (R$)<input required type="number" name="valor" min="0.01" step="0.01" [(ngModel)]="form.valor" (wheel)="$any($event.target).blur()" /></label>
             <label>Forma de pagamento<select name="forma" [(ngModel)]="form.formaPagamento"><option value="DINHEIRO">Dinheiro</option><option value="PIX">Pix</option><option value="TRANSFERENCIA">Transferência</option><option value="BOLETO">Boleto</option><option value="CARTAO">Cartão</option><option value="CHEQUE">Cheque</option><option value="OUTRA">Outra</option></select></label>
             <label class="largo">Finalidade<input name="finalidade" [(ngModel)]="form.finalidade" required maxlength="3000" placeholder="Selecione uma categoria ou descreva a finalidade" /><small>Preenchida pela categoria, podendo ser alterada manualmente.</small></label>
             <label class="largo">Observação<input name="observacao" [(ngModel)]="form.observacao" /></label>
-          </div><div class="acoes"><button [disabled]="salvando||!form.contaId||!form.categoriaId||!finalidadeLancamentoValida||!dataLancamentoValida||(!emEdicaoLancamento&&form.origem==='FORNECEDOR'&&!fornecedorSelecionadoId)" type="submit">{{ emEdicaoLancamento ? 'Atualizar lançamento' : 'Salvar lançamento' }}</button><button type="button" class="secundario" (click)="cancelarEdicaoLancamento()">Cancelar</button></div>
+          </div><div class="acoes"><button [disabled]="salvando||!form.contaId||!form.categoriaId||!finalidadeLancamentoValida||!dataLancamentoValida||(!emEdicaoLancamento&&form.origem==='FORNECEDOR'&&!fornecedorSelecionadoId)||(!emEdicaoLancamento&&form.origem==='UNIDADE'&&!form.unidadeRelacionadaId)" type="submit">{{ emEdicaoLancamento ? 'Atualizar lançamento' : 'Salvar lançamento' }}</button><button type="button" class="secundario" (click)="cancelarEdicaoLancamento()">Cancelar</button></div>
         </form>
       }
       <div class="tabela"><table><thead><tr><th>Ordem</th><th>Data</th><th>Tipo</th><th>Categoria</th><th>Pagador/Recebedor</th><th>Finalidade</th><th>Conta</th><th>Valor</th><th>Ações</th></tr></thead><tbody>

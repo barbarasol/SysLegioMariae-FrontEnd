@@ -1,7 +1,7 @@
 import {CommonModule} from '@angular/common';
 import {ChangeDetectorRef,Component,OnInit,inject} from '@angular/core';
 import {FormsModule} from '@angular/forms';
-import {TesourariaService,CatalogosTesouraria,UnidadeTesouraria,ReuniaoTesouraria,LancamentoTesouraria,SaldoImplantacaoTesouraria,FonteTesouraria,FornecedorTesouraria} from '../../services/tesouraria.service';
+import {TesourariaService,CatalogosTesouraria,UnidadeTesouraria,ReuniaoTesouraria,LancamentoTesouraria,SaldoImplantacaoTesouraria,FonteTesouraria,FornecedorTesouraria,UnidadeRelacionadaTesouraria} from '../../services/tesouraria.service';
 
 const hoje=()=>new Date().toLocaleDateString('en-CA');
 @Component({selector:'app-tesouraria',standalone:true,imports:[CommonModule,FormsModule],templateUrl:'./tesouraria.html',styleUrl:'./tesouraria.scss'})
@@ -27,6 +27,14 @@ export class Tesouraria implements OnInit {
   dataReuniao=hoje(); observacaoReuniao='';
   conta={nome:'Caixa',tipo:'CAIXA',dataSaldoInicial:hoje(),saldoInicial:'0',bancoNome:'',agencia:'',contaNumero:''};
   form={dataLancamento:hoje(),tipo:'RECEITA',contaId:'',categoriaId:'',contraparteId:'',origem:'CADASTRADA',unidadeRelacionadaId:'',nomeExterno:'',valor:'',finalidade:'',formaPagamento:'DINHEIRO',observacao:''};
+  nomePesquisaUnidade = '';
+  resultadosPesquisaUnidade: UnidadeRelacionadaTesouraria[] = [];
+  unidadeRelacionadaEscolhida: UnidadeRelacionadaTesouraria | null = null;
+  pesquisandoUnidades = false;
+  pesquisaUnidadeRealizada = false;
+  erroPesquisaUnidade = '';
+  private controlePesquisaUnidade = 0;
+
   lancamentoEditandoId = '';
   contraparteEdicaoNome = '';
   get emEdicaoLancamento(): boolean { return !!this.lancamentoEditandoId; }
@@ -97,10 +105,100 @@ export class Tesouraria implements OnInit {
   get gestor(){return this.unidade?.perfil==='GESTOR';}
   get reuniao(){return this.reunioes.find(r=>r.id===this.reuniaoId);}
   get unidadeRelacionadaSelecionada(): string {
-    const unidade = this.catalogos.unidades.find(u => u.id === this.form.unidadeRelacionadaId);
-    return unidade?.descricao || unidade?.nome || '';
+    return this.unidadeRelacionadaEscolhida?.descricao ?? '';
   }
   get categorias(){return this.catalogos.categorias.filter(x=>x.tipo===this.form.tipo);}
+
+  /** Descarta a pesquisa e invalida respostas HTTP atrasadas. */
+  private limparPesquisaUnidade(): void {
+    this.controlePesquisaUnidade++;
+    this.nomePesquisaUnidade = '';
+    this.resultadosPesquisaUnidade = [];
+    this.unidadeRelacionadaEscolhida = null;
+    this.pesquisandoUnidades = false;
+    this.pesquisaUnidadeRealizada = false;
+    this.erroPesquisaUnidade = '';
+    this.form.unidadeRelacionadaId = '';
+  }
+
+  aoDigitarNomeUnidade(): void {
+    this.controlePesquisaUnidade++;
+    this.form.unidadeRelacionadaId = '';
+    this.unidadeRelacionadaEscolhida = null;
+    this.resultadosPesquisaUnidade = [];
+    this.pesquisandoUnidades = false;
+    this.pesquisaUnidadeRealizada = false;
+    this.erroPesquisaUnidade = '';
+  }
+
+  aoTrocarOrigemLancamento(): void {
+    this.limparPesquisaUnidade();
+    this.cd.markForCheck();
+  }
+
+  pesquisarUnidadesRelacionadas(): void {
+    if (!this.podeSalvarLancamento || this.salvando || this.emEdicaoLancamento ||
+        this.form.origem !== 'UNIDADE') return;
+    const nome = this.nomePesquisaUnidade.trim();
+    if (nome.length < 2) {
+      this.erroPesquisaUnidade = 'Informe pelo menos 2 caracteres do nome da unidade.';
+      this.cd.markForCheck();
+      return;
+    }
+    const requisicao = ++this.controlePesquisaUnidade;
+    const unidadeId = this.unidadeId;
+    this.resultadosPesquisaUnidade = [];
+    this.pesquisaUnidadeRealizada = false;
+    this.pesquisandoUnidades = true;
+    this.erroPesquisaUnidade = '';
+    this.form.unidadeRelacionadaId = '';
+    this.unidadeRelacionadaEscolhida = null;
+    this.api.pesquisarUnidadesRelacionadas(unidadeId, nome).subscribe({
+      next: resultados => {
+        if (requisicao !== this.controlePesquisaUnidade ||
+            unidadeId !== this.unidadeId || this.form.origem !== 'UNIDADE') return;
+        this.resultadosPesquisaUnidade = resultados;
+        this.pesquisandoUnidades = false;
+        this.pesquisaUnidadeRealizada = true;
+        this.cd.markForCheck();
+      },
+      error: e => {
+        if (requisicao !== this.controlePesquisaUnidade || unidadeId !== this.unidadeId) return;
+        this.pesquisandoUnidades = false;
+        const erro = e as {error?:{message?:string};message?:string};
+        this.erroPesquisaUnidade = erro.error?.message || erro.message ||
+          'Não foi possível pesquisar as unidades.';
+        this.cd.markForCheck();
+      }
+    });
+  }
+
+  selecionarUnidadeRelacionada(item: UnidadeRelacionadaTesouraria): void {
+    if (!this.podeSalvarLancamento || this.emEdicaoLancamento || this.salvando) return;
+    if (!this.resultadosPesquisaUnidade.some(unidade => unidade.id === item.id)) return;
+    this.form.unidadeRelacionadaId = item.id;
+    this.unidadeRelacionadaEscolhida = item;
+    this.erroPesquisaUnidade = '';
+    this.erro = '';
+    this.cd.markForCheck();
+  }
+
+  formatarSubdivisaoUnidade(unidade: UnidadeRelacionadaTesouraria): string {
+    const nome = unidade.subdivisaoNome?.trim() ?? '';
+    const codigo = unidade.subdivisaoCodigo?.trim() ?? '';
+    const df = unidade.ufSigla?.toUpperCase() === 'DF';
+    if (!nome) return df ? 'RA não informada' : 'Subdivisão não informada';
+    if (df) {
+      if (/^RA(?:[-\s]|$)/i.test(nome)) return nome;
+      const prefixo = codigo
+        ? (/^RA(?:[-\s]|$)/i.test(codigo) ? codigo : `RA-${codigo}`)
+        : 'RA';
+      return `${prefixo} ${nome}`;
+    }
+    return codigo && !nome.toUpperCase().startsWith(codigo.toUpperCase())
+      ? `${codigo} ${nome}` : nome;
+  }
+
   /** Último valor sugerido automaticamente; preserva descrições personalizadas. */
   private finalidadeAutomaticaAnterior = '';
 
@@ -137,6 +235,7 @@ export class Tesouraria implements OnInit {
       this.mostrarLancamento = false;
       this.lancamentoEditandoId = '';
       this.contraparteEdicaoNome = '';
+      this.limparPesquisaUnidade();
       this.erro = '';
     }
     this.form.dataLancamento = this.dataMaximaLancamento;
@@ -147,6 +246,7 @@ export class Tesouraria implements OnInit {
     this.mostrarLancamento = !this.mostrarLancamento;
     this.lancamentoEditandoId = '';
     this.contraparteEdicaoNome = '';
+    this.limparPesquisaUnidade();
     if (this.mostrarLancamento) {
       this.form.dataLancamento = this.dataMaximaLancamento;
       this.erro = '';
@@ -155,7 +255,7 @@ export class Tesouraria implements OnInit {
   moeda(v:string|number|null|undefined){return (Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
   private falha(e:unknown){const er=e as {error?:{message?:string};message?:string};this.erro=er?.error?.message||er?.message||'Falha ao consultar dados da Tesouraria.';this.cd.markForCheck();}
   ngOnInit(){this.carregando=true;this.api.unidades().subscribe({next:ls=>{this.unidades=ls;this.carregando=false; if(ls.length){this.unidadeId=ls[0].id;this.trocarUnidade();}this.cd.markForCheck();},error:e=>{this.carregando=false;this.falha(e);}});}
-  trocarUnidade(){this.erro='';this.aviso='';this.reuniaoId='';this.reunioes=[];this.lancamentos=[];this.saldoImplantacao=null;this.mostrarSaldoImplantacao=false;this.erroSaldoImplantacao='';this.carregandoSaldoImplantacao=false;this.mostrarLancamento=false;this.lancamentoEditandoId='';this.contraparteEdicaoNome='';this.mostrarFonte=false;this.fonteEditandoId='';this.fonteNome='';this.fontes=[];this.fornecedores=[];this.fornecedorSelecionadoId='';this.mostrarFornecedor=false;this.fornecedorEditandoId='';this.erroFornecedor='';if(!this.unidadeId)return;
+  trocarUnidade(){this.erro='';this.aviso='';this.reuniaoId='';this.reunioes=[];this.lancamentos=[];this.saldoImplantacao=null;this.mostrarSaldoImplantacao=false;this.erroSaldoImplantacao='';this.carregandoSaldoImplantacao=false;this.mostrarLancamento=false;this.lancamentoEditandoId='';this.contraparteEdicaoNome='';this.mostrarFonte=false;this.fonteEditandoId='';this.fonteNome='';this.fontes=[];this.fornecedores=[];this.fornecedorSelecionadoId='';this.mostrarFornecedor=false;this.fornecedorEditandoId='';this.erroFornecedor='';this.limparPesquisaUnidade();if(!this.unidadeId)return;
     this.carregarFontes();
     this.carregarFornecedores();
     this.carregarSaldoImplantacao();
@@ -330,6 +430,13 @@ export class Tesouraria implements OnInit {
       this.cd.markForCheck();
       return;
     }
+    if (!this.emEdicaoLancamento && this.form.origem === 'UNIDADE' &&
+        (!this.form.unidadeRelacionadaId ||
+         this.unidadeRelacionadaEscolhida?.id !== this.form.unidadeRelacionadaId)) {
+      this.erro = 'Pesquise e selecione uma unidade relacionada antes de salvar.';
+      this.cd.markForCheck();
+      return;
+    }
     if(!this.emEdicaoLancamento && this.form.origem==='FORNECEDOR'&&!this.fornecedores.some(f=>f.id===this.fornecedorSelecionadoId)){
       this.erro='Selecione um fornecedor externo válido.';this.cd.markForCheck();return;
     }
@@ -376,7 +483,7 @@ export class Tesouraria implements OnInit {
       contraparteId:this.form.origem==='CADASTRADA'?this.form.contraparteId:this.form.origem==='FORNECEDOR'?this.fornecedores.find(f=>f.id===this.fornecedorSelecionadoId)?.contraparteId??null:null,
       unidadeRelacionadaId:this.form.origem==='UNIDADE'?this.form.unidadeRelacionadaId:null,
       nomeExterno:this.form.origem==='EXTERNA'?this.form.nomeExterno:null};
-    this.api.criarLancamento(b).subscribe({next:()=>{this.salvando=false;this.mostrarLancamento=false;this.form.valor='';this.form.finalidade='';this.finalidadeAutomaticaAnterior='';this.aoTrocarCategoria();this.carregarReunioes();},error:e=>{this.salvando=false;this.falha(e);}});
+    this.api.criarLancamento(b).subscribe({next:()=>{this.salvando=false;this.mostrarLancamento=false;this.form.valor='';this.form.finalidade='';this.limparPesquisaUnidade();this.finalidadeAutomaticaAnterior='';this.aoTrocarCategoria();this.carregarReunioes();},error:e=>{this.salvando=false;this.falha(e);}});
   }
   fechar(){if(!this.gestor||this.reuniao?.status!=='ABERTA')return;
     if(!confirm('Fechar esta reunião? Depois do fechamento, os lançamentos não poderão ser alterados.'))return;

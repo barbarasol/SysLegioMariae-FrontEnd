@@ -27,3 +27,43 @@
   line-height: 1.5;
   font-size: .87rem;
 }
+
+/* Pesquisa por nome da unidade relacionada, com resultados completos e responsivos. */
+.pesquisa-unidade-relacionada {
+  min-width: 0;
+  background: var(--card-bg, #fff);
+  border: 1px solid #c2d7ec;
+  border-radius: 10px;
+  padding: 14px;
+}
+.pesquisa-unidade-campos {
+  display: flex;
+  gap: 9px;
+  align-items: stretch;
+  margin-top: 8px;
+}
+.pesquisa-unidade-campos input { flex: 1; min-width: 0; }
+.pesquisa-unidade-relacionada small { display: block; color: #64748b; margin-top: 7px; }
+.tabela-unidades-pesquisa { margin: 14px 0; border: 1px solid #dbe3ee; border-radius: 8px; }
+.tabela-unidades-pesquisa table { min-width: 720px; }
+.tabela-unidades-pesquisa th,
+.tabela-unidades-pesquisa td { white-space: normal; min-width: 110px; vertical-align: middle; }
+.tabela-unidades-pesquisa th:first-child,
+.tabela-unidades-pesquisa td:first-child { min-width: 185px; }
+.unidade-pesquisa-selecionada { background: #e8f3ff; }
+.pesquisa-unidade-relacionada .unidade-relacionada-detalhes { margin-top: 12px; }
+@media (max-width: 700px) {
+  .pesquisa-unidade-campos { flex-direction: column; }
+  .pesquisa-unidade-campos button { width: 100%; }
+}
+
+/* Valor (R$): remove setas de incremento/decremento, sem perder o tipo number. */
+.tesouraria input[name="valor"] {
+  -moz-appearance: textfield; /* Firefox */
+  appearance: textfield;
+}
+.tesouraria input[name="valor"]::-webkit-inner-spin-button,
+.tesouraria input[name="valor"]::-webkit-outer-spin-button {
+  -webkit-appearance: none; /* Chrome, Edge e Safari */
+  margin: 0;
+}

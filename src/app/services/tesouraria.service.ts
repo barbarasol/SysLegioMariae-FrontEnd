@@ -69,6 +69,18 @@ export interface ItemOpcao {
   saldoInicial?: string;
 }
 
+/** Resultado da pesquisa por nome, com dados cadastrais da sede. */
+export interface UnidadeRelacionadaTesouraria {
+  id: string;
+  nome: string;
+  tipoUnidade: string | null;
+  municipioNome: string | null;
+  ufSigla: string | null;
+  subdivisaoNome: string | null;
+  subdivisaoCodigo: string | null;
+  descricao: string;
+}
+
 export interface CatalogosTesouraria {
   contas: ItemOpcao[];
   categorias: ItemOpcao[];
@@ -134,9 +146,16 @@ export class TesourariaService {
     return this.http.get<CatalogosTesouraria>(
       `${this.base}/catalogos`,
       {
-        params: { unidadeId },
+        params: { unidadeId, incluirUnidades: 'false' },
         withCredentials: true
       }
+    );
+  }
+
+  pesquisarUnidadesRelacionadas(unidadeId: string, nome: string) {
+    return this.http.get<UnidadeRelacionadaTesouraria[]>(
+      `${this.base}/unidades-relacionadas`,
+      { params: { unidadeId, nome }, withCredentials: true }
     );
   }
 
