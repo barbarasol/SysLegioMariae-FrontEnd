@@ -1,0 +1,214 @@
+<div class="publica-container">
+
+  <div class="publica-card">
+
+    <!-- CARREGANDO -->
+    @if (passo === 'carregando') {
+      <div class="estado">
+        <i class="bi bi-hourglass-split"></i>
+        <p>Verificando o QR Code...</p>
+      </div>
+    }
+
+    <!-- ERRO -->
+    @if (passo === 'erro') {
+      <div class="estado erro">
+        <i class="bi bi-x-circle"></i>
+        <h3>N&atilde;o foi poss&iacute;vel continuar</h3>
+        <p>{{ mensagemErro }}</p>
+        <span class="dica">
+          Procure a recep&ccedil;&atilde;o para pegar um novo QR Code.
+        </span>
+      </div>
+    }
+
+    <!-- CONFIRMADO -->
+    @if (passo === 'confirmado') {
+      <div class="estado sucesso">
+        <i class="bi bi-check-circle-fill"></i>
+        <h3>Presen&ccedil;a registrada!</h3>
+        <p>
+          Obrigado, <strong>{{ nomeConfirmado }}</strong>.
+        </p>
+        <span class="dica">
+          Sua chamada j&aacute; est&aacute; registrada na reuni&atilde;o de
+          {{ dataFormatada }}.
+        </span>
+      </div>
+    }
+
+    <!-- IDENTIFICA&Ccedil;&Atilde;O -->
+    @if (passo === 'identificar' && reuniao) {
+
+      <div class="cabecalho">
+        <div class="logo-area">
+          <i class="bi bi-people-fill"></i>
+        </div>
+
+        <h2>{{ reuniao.unidadeReuniaoNome }}</h2>
+
+        <p class="reuniao-meta">
+          {{ reuniao.unidadeReuniaoTipo }}
+          &mdash;
+          {{ dataFormatada }}
+        </p>
+      </div>
+
+      @if (!modoVisitante) {
+
+        <label class="campo-rotulo" for="busca">
+          Digite seu nome
+        </label>
+
+        @if (!membroEscolhido) {
+
+          <div class="busca-campo">
+            <i class="bi bi-search"></i>
+
+            <input
+              id="busca"
+              type="text"
+              class="form-control"
+              placeholder="Primeiras letras do seu nome"
+              autocomplete="off"
+              [(ngModel)]="termoBusca"
+              (ngModelChange)="aoDigitar()"
+            />
+
+            @if (buscando) {
+              <span class="busca-status">Buscando...</span>
+            }
+          </div>
+
+          @if (sugestoes.length > 0) {
+            <div class="sugestoes">
+              @for (membro of sugestoes; track membro.membroId) {
+                <button
+                  type="button"
+                  class="sugestao-item"
+                  [class.ja-registrado]="membro.jaRegistrado"
+                  [disabled]="membro.jaRegistrado"
+                  (click)="escolher(membro)"
+                >
+                  <div class="sugestao-nome">
+                    <strong>
+                      {{ membro.nomePreferido || membro.nome }}
+                    </strong>
+
+                    @if (membro.nomePreferido) {
+                      <span class="sugestao-completo">
+                        {{ membro.nome }}
+                      </span>
+                    }
+                  </div>
+
+                  @if (membro.jaRegistrado) {
+                    <span class="selo-ja">J&aacute; registrado</span>
+                  } @else {
+                    <i class="bi bi-chevron-right"></i>
+                  }
+                </button>
+              }
+            </div>
+          }
+
+          @if (
+            termoBusca.trim().length >= 3 &&
+            !buscando &&
+            sugestoes.length === 0
+          ) {
+            <div class="sem-resultado">
+              <p>N&atilde;o encontramos esse nome.</p>
+
+              <button
+                type="button"
+                class="btn-visitante"
+                (click)="ativarVisitante()"
+              >
+                N&atilde;o estou na lista
+              </button>
+            </div>
+          }
+
+        } @else {
+
+          <div class="escolhido">
+            <i class="bi bi-check-circle-fill"></i>
+
+            <div>
+              <strong>
+                {{ membroEscolhido.nomePreferido || membroEscolhido.nome }}
+              </strong>
+
+              @if (membroEscolhido.nomePreferido) {
+                <span>{{ membroEscolhido.nome }}</span>
+              }
+            </div>
+
+            <button type="button" class="btn-trocar" (click)="limparEscolha()">
+              Trocar
+            </button>
+          </div>
+        }
+
+      } @else {
+
+        <label class="campo-rotulo" for="nomeVisitante">
+          Seu nome completo
+        </label>
+
+        <input
+          id="nomeVisitante"
+          type="text"
+          class="form-control"
+          placeholder="Digite seu nome"
+          autocomplete="name"
+          [(ngModel)]="nomeVisitante"
+        />
+
+        <button type="button" class="btn-voltar-lista" (click)="voltarParaLista()">
+          <i class="bi bi-arrow-left"></i>
+          Voltar para a busca
+        </button>
+      }
+
+      <!-- CHAMADA -->
+      <div class="chamada-area">
+        <span class="campo-rotulo">Sua chamada</span>
+
+        <div class="chamada-opcoes">
+          @for (opcao of chamadas; track opcao.codigo) {
+            <button
+              type="button"
+              class="chamada-opcao"
+              [class.ativa]="chamadaEscolhida === opcao.codigo"
+              (click)="escolherChamada(opcao.codigo)"
+            >
+              <i class="bi" [class]="opcao.icone"></i>
+              {{ opcao.nome }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <button
+        type="button"
+        class="btn-confirmar"
+        (click)="confirmar()"
+        [disabled]="!podeConfirmar"
+      >
+        @if (enviando) {
+          Registrando...
+        } @else {
+          Confirmar presen&ccedil;a
+        }
+      </button>
+
+      <p class="rodape-aviso">
+        Seus dados s&atilde;o usados apenas para registrar a presen&ccedil;a
+        nesta reuni&atilde;o.
+      </p>
+    }
+
+  </div>
+</div>

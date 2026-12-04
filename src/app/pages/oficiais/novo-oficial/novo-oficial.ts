@@ -80,6 +80,12 @@ export class NovoOficial implements OnInit {
     });
   }
 
+  /** Busca de unidade: filtra a lista em memoria. */
+  termoUnidade = '';
+  unidadesFiltradas: UnidadeOpcao[] = [];
+  unidadeEscolhida: UnidadeOpcao | null = null;
+  mostrarListaUnidades = false;
+
 
   // ---- Membro existente ----
   termoBusca = '';
@@ -251,6 +257,55 @@ export class NovoOficial implements OnInit {
     this.busca$.next('');
   }
 
+  aoDigitarUnidade(): void {
+    const termo = this.termoUnidade.trim().toLowerCase();
+
+    if (!termo) {
+      this.unidadesFiltradas = this.unidades.slice(0, 15);
+      this.mostrarListaUnidades = true;
+      return;
+    }
+
+    this.unidadesFiltradas = this.unidades
+      .filter((u) =>
+        u.nome.toLowerCase().includes(termo) ||
+        u.tipo.toLowerCase().includes(termo) ||
+        (u.cidade ?? '').toLowerCase().includes(termo)
+      )
+      .slice(0, 30);
+
+    this.mostrarListaUnidades = true;
+  }
+
+  escolherUnidade(unidade: UnidadeOpcao): void {
+    this.unidadeEscolhida = unidade;
+    this.dados.unidadeId = unidade.id;
+    this.termoUnidade = `${unidade.tipo} - ${unidade.nome}`;
+    this.mostrarListaUnidades = false;
+  }
+
+  limparUnidade(): void {
+    this.unidadeEscolhida = null;
+    this.dados.unidadeId = '';
+    this.termoUnidade = '';
+    this.unidadesFiltradas = [];
+    this.mostrarListaUnidades = false;
+  }
+
+  /** Volta direto para uma etapa ja visitada. */
+  irParaEtapa(numero: number): void {
+    if (numero >= 1 && numero < this.etapa) {
+      this.erro = '';
+      this.etapa = numero;
+    }
+  }
+
+  voltar(): void {
+    if (this.etapa > 1) {
+      this.erro = '';
+      this.etapa--;
+    }
+  }
   aoDigitarBusca(): void {
     const termo = this.termoBusca.trim();
     this.erroBusca = '';

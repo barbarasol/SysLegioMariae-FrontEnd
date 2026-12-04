@@ -478,6 +478,11 @@ export class Oficiais implements OnInit {
     );
   }
 
+  /** So o mes atual permite enviar parabens. */
+  get ehMesAtual(): boolean {
+    return this.mesSelecionado === new Date().getMonth() + 1;
+  }
+
   /** Grade do m\u00EAs: 6 semanas por 7 dias, com null nas c\u00E9lulas vazias. */
   get gradeDoMes(): Array<Array<number | null>> {
 

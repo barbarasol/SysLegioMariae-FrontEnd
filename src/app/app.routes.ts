@@ -26,6 +26,12 @@ export const routes: Routes = [
       import('./pages/login/login')
         .then(m => m.Login)
   },
+  {
+    path: 'frequencia/:token',
+    loadComponent: () =>
+      import('./pages/frequencia/frequencia-publica/frequencia-publica')
+        .then(m => m.FrequenciaPublica)
+  },
 
   /*
    * Cadastro público de usuário.
@@ -173,6 +179,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/gerenciamento-platform-owner/controle-versao/controle-versao')
             .then(m => m.ControleVersaoPagina)
+      },
+      {
+        path: 'frequencia',
+        loadComponent: () =>
+          import('./pages/frequencia/frequencia-recepcao/frequencia-recepcao')
+            .then(m => m.FrequenciaRecepcao)
       }
 
     ]

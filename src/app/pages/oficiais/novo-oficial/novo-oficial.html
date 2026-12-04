@@ -318,18 +318,68 @@
         <h4>Cargo e unidade</h4>
 
         <div class="form-grid">
-          <div>
+          <div class="busca-select">
             <label>Unidade</label>
-            <select class="form-select" [(ngModel)]="dados.unidadeId">
-              <option value="">Selecione</option>
 
-              @for (unidade of unidades; track unidade.id) {
-                <option [value]="unidade.id">
-                  {{ unidade.tipo }} - {{ unidade.nome }}
-                  @if (unidade.cidade) { ({{ unidade.cidade }}) }
-                </option>
+            @if (!unidadeEscolhida) {
+              <div class="busca-campo">
+                <i class="bi bi-search"></i>
+                <input
+                  type="text"
+                  class="form-control"
+                  placeholder="Digite o nome, tipo ou cidade"
+                  autocomplete="off"
+                  [(ngModel)]="termoUnidade"
+                  (ngModelChange)="aoDigitarUnidade()"
+                  (focus)="aoDigitarUnidade()"
+                />
+              </div>
+
+              @if (mostrarListaUnidades && unidadesFiltradas.length > 0) {
+                <div class="busca-resultados">
+                  @for (unidade of unidadesFiltradas; track unidade.id) {
+                    <button
+                      type="button"
+                      class="busca-item"
+                      (click)="escolherUnidade(unidade)"
+                    >
+                      <div class="busca-nome">
+                        <strong>{{ unidade.nome }}</strong>
+                        <span class="busca-meta">{{ unidade.tipo }}</span>
+                      </div>
+
+                      @if (unidade.cidade) {
+                        <span class="busca-cidade">{{ unidade.cidade }}</span>
+                      }
+                    </button>
+                  }
+                </div>
               }
-            </select>
+
+              @if (mostrarListaUnidades && termoUnidade.trim() && unidadesFiltradas.length === 0) {
+                <p class="busca-vazia">Nenhuma unidade encontrada.</p>
+              }
+
+            } @else {
+
+              <div class="unidade-escolhida">
+                <i class="bi bi-check-circle-fill"></i>
+
+                <div>
+                  <strong>{{ unidadeEscolhida.nome }}</strong>
+                  <span>
+                    {{ unidadeEscolhida.tipo }}
+                    @if (unidadeEscolhida.cidade) {
+                      — {{ unidadeEscolhida.cidade }}
+                    }
+                  </span>
+                </div>
+
+                <button type="button" class="btn-trocar" (click)="limparUnidade()">
+                  Trocar
+                </button>
+              </div>
+            }
           </div>
 
           <div>
@@ -465,31 +515,44 @@
     }
 
     <div class="form-actions">
-      @if (etapa < 3) {
+      @if (etapa > 1) {
         <button
           type="button"
-          class="btn btn-primary"
-          (click)="proximaEtapa()"
-          [disabled]="!etapaValida"
+          class="btn-voltar"
+          (click)="voltar()"
+          [disabled]="carregando"
         >
-          Pr&oacute;ximo
+          <i class="bi bi-arrow-left"></i>
+          Voltar
         </button>
       }
 
-      @if (etapa === 3) {
-        <button
-          type="button"
-          class="btn btn-success"
-          (click)="enviar()"
-          [disabled]="carregando"
-        >
-          @if (carregando) {
-            Enviando...
-          } @else {
-            Enviar proposta
-          }
-        </button>
-      }
+      <div class="acoes-direita">
+        @if (etapa < 3) {
+          <button
+            type="button"
+            class="btn btn-primary"
+            (click)="proximaEtapa()"
+            [disabled]="!etapaValida"
+          >
+            Próximo
+          </button>
+        }
+
+        @if (etapa === 3) {
+          <button
+            type="button"
+            class="btn btn-success"
+            (click)="enviar()"
+            [disabled]="carregando"
+          >
+            @if (carregando) {
+              Enviando...
+            } @else {
+              Enviar proposta
+            }
+          </button>
+        }
     </div>
 
   </div>

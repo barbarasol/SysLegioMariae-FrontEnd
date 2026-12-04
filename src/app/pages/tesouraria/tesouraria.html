@@ -1,4 +1,6 @@
 <main class="tesouraria">
+  <app-breadcrumb [itens]="itens" />
+  
   <header class="cabecalho"><div><h1>Tesouraria</h1><p>Receitas, despesas e saldos das reuniões das unidades autorizadas</p></div></header>
   @if (erro) { <div class="alerta erro" role="alert">{{erro}}</div> }
   @if (aviso) { <div class="alerta">{{aviso}}</div> }

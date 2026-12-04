@@ -1,0 +1,449 @@
+$legio-red-600: #a13b40;
+$legio-red-700: #8f2b2f;
+$legio-red-800: #7a2024;
+
+$legio-white: #ffffff;
+
+$legio-rose-100: #fff3f3;
+$legio-rose-050: #fff8f8;
+
+$legio-border: #eadfe0;
+$legio-text: #343a40;
+$legio-text-muted: #6c757d;
+
+$legio-success: #198754;
+$legio-success-bg: #e8f5ec;
+
+$legio-neutral-bg: #f1f3f5;
+
+$legio-birthday: #b7791f;
+$legio-birthday-bg: #fff8e3;
+
+/* Cores de alerta e perigo */
+$legio-warning: #b7791f;
+$legio-warning-bg: #fff8e3;
+
+$legio-danger: #dc3545;
+$legio-danger-bg: #f8d7da;
+
+.publica-container {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+
+  min-height: 100vh;
+  padding: 24px 16px;
+
+  background: $legio-rose-050;
+  color: $legio-text;
+}
+
+.publica-card {
+  width: 100%;
+  max-width: 460px;
+
+  padding: 26px;
+
+  border: 1px solid $legio-border;
+  border-radius: 16px;
+  background: $legio-white;
+}
+
+/* Cabecalho */
+
+.cabecalho {
+  text-align: center;
+  margin-bottom: 26px;
+}
+
+.logo-area {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 56px;
+  height: 56px;
+  margin-bottom: 14px;
+
+  border-radius: 50%;
+  background: $legio-rose-100;
+  color: $legio-red-600;
+  font-size: 24px;
+}
+
+.cabecalho h2 {
+  margin: 0;
+  color: $legio-red-800;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.reuniao-meta {
+  margin: 6px 0 0;
+  color: $legio-text-muted;
+  font-size: 13px;
+}
+
+/* Campos */
+
+.campo-rotulo {
+  display: block;
+  margin-bottom: 8px;
+  color: $legio-text;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.form-control {
+  width: 100%;
+  min-height: 46px;
+
+  border: 1px solid $legio-border;
+  border-radius: 9px;
+
+  font-size: 15px;
+
+  &:focus {
+    border-color: $legio-red-600;
+    box-shadow: 0 0 0 0.15rem rgba(161, 59, 64, 0.15);
+  }
+}
+
+.busca-campo {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  > i {
+    position: absolute;
+    left: 14px;
+    color: $legio-text-muted;
+    font-size: 15px;
+  }
+
+  .form-control {
+    padding-left: 40px;
+  }
+}
+
+.busca-status {
+  position: absolute;
+  right: 14px;
+  color: $legio-text-muted;
+  font-size: 12px;
+}
+
+/* Sugestoes */
+
+.sugestoes {
+  margin-top: 10px;
+
+  border: 1px solid $legio-border;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.sugestao-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  width: 100%;
+  padding: 13px 15px;
+
+  border: none;
+  border-bottom: 1px solid $legio-border;
+  background: $legio-white;
+
+  text-align: left;
+  cursor: pointer;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:hover:not(:disabled) {
+    background: $legio-rose-050;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.7;
+  }
+
+  > i {
+    color: $legio-text-muted;
+    font-size: 13px;
+  }
+}
+
+.sugestao-nome {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  strong {
+    color: $legio-text;
+    font-size: 15px;
+  }
+}
+
+.sugestao-completo {
+  color: $legio-text-muted;
+  font-size: 11px;
+}
+
+.selo-ja {
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: $legio-success-bg;
+  color: $legio-success;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* Sem resultado */
+
+.sem-resultado {
+  margin-top: 14px;
+  text-align: center;
+
+  p {
+    margin: 0 0 12px;
+    color: $legio-text-muted;
+    font-size: 13px;
+  }
+}
+
+.btn-visitante {
+  border: 1px solid $legio-border;
+  border-radius: 8px;
+  background: $legio-white;
+
+  padding: 10px 18px;
+
+  color: $legio-red-800;
+  font-size: 13px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  &:hover {
+    background: $legio-rose-100;
+    border-color: $legio-red-600;
+  }
+}
+
+.btn-voltar-lista {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  margin-top: 12px;
+  padding: 0;
+
+  border: none;
+  background: transparent;
+
+  color: $legio-text-muted;
+  font-size: 12px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  &:hover {
+    color: $legio-red-600;
+  }
+}
+
+/* Membro escolhido */
+
+.escolhido {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  padding: 14px;
+
+  border: 1px solid $legio-success;
+  border-radius: 10px;
+  background: $legio-success-bg;
+
+  > i {
+    font-size: 20px;
+    color: $legio-success;
+  }
+
+  strong {
+    display: block;
+    color: $legio-text;
+    font-size: 15px;
+  }
+
+  span {
+    color: $legio-text-muted;
+    font-size: 11px;
+  }
+}
+
+.btn-trocar {
+  margin-left: auto;
+
+  border: 1px solid $legio-border;
+  border-radius: 6px;
+  background: $legio-white;
+
+  padding: 6px 13px;
+
+  color: $legio-red-800;
+  font-size: 12px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  &:hover {
+    background: $legio-rose-100;
+  }
+}
+
+/* Chamada */
+
+.chamada-area {
+  margin-top: 24px;
+}
+
+.chamada-opcoes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.chamada-opcao {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+
+  padding: 14px 8px;
+
+  border: 2px solid $legio-border;
+  border-radius: 10px;
+  background: $legio-white;
+
+  color: $legio-text-muted;
+  font-size: 12px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  i {
+    font-size: 19px;
+  }
+
+  &:hover {
+    background: $legio-rose-050;
+  }
+
+  &.ativa {
+    border-color: $legio-red-600;
+    background: $legio-rose-100;
+    color: $legio-red-800;
+  }
+}
+
+/* Botao principal */
+
+.btn-confirmar {
+  width: 100%;
+  min-height: 50px;
+
+  margin-top: 24px;
+
+  border: 1px solid $legio-red-600;
+  border-radius: 10px;
+  background: $legio-red-600;
+  color: $legio-white;
+
+  font-size: 16px;
+  font-weight: 700;
+
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: $legio-red-700;
+    border-color: $legio-red-700;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.rodape-aviso {
+  margin: 16px 0 0;
+  text-align: center;
+  color: $legio-text-muted;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+/* Estados */
+
+.estado {
+  padding: 50px 20px;
+  text-align: center;
+
+  i {
+    font-size: 52px;
+    color: $legio-border;
+  }
+
+  h3 {
+    margin: 18px 0 8px;
+    color: $legio-red-800;
+    font-size: 19px;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0;
+    color: $legio-text;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .dica {
+    display: block;
+    margin-top: 14px;
+    color: $legio-text-muted;
+    font-size: 12px;
+  }
+
+  &.erro i {
+    color: $legio-danger;
+  }
+
+  &.sucesso i {
+    color: $legio-success;
+  }
+}
+
+@media (max-width: 480px) {
+  .publica-card {
+    padding: 20px;
+  }
+
+  .chamada-opcoes {
+    grid-template-columns: 1fr;
+  }
+
+  .chamada-opcao {
+    flex-direction: row;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px;
+  }
+}

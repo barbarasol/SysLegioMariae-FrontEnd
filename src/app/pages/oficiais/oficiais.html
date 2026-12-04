@@ -463,55 +463,57 @@
         <!-- Aniversariantes agrupados por dia -->
         @if (!carregandoAniversariantes) {
           <!-- Template da mensagem -->
-          <div class="template-card">
-            <div class="template-header">
-              <i class="bi bi-chat-heart"></i>
-              <div>
-                <h4>Mensagem de parab&eacute;ns</h4>
-                <p>
-                  @if (editandoTemplate) {
-                    Use as vari&aacute;veis abaixo. Elas s&atilde;o trocadas pelos dados de cada
-                    oficial no momento do envio.
-                  } @else {
-                    Esta &eacute; a mensagem que ser&aacute; enviada, j&aacute; com os dados de cada
-                    oficial.
-                  }
-                </p>
-              </div>
+          @if(ehMesAtual &&aniversarianteDeHoje) {
+            <div class="template-card">
+              <div class="template-header">
+                <i class="bi bi-chat-heart"></i>
+                <div>
+                  <h4>Mensagem de parab&eacute;ns</h4>
+                  <p>
+                    @if (editandoTemplate) {
+                      Use as vari&aacute;veis abaixo. Elas s&atilde;o trocadas pelos dados de cada
+                      oficial no momento do envio.
+                    } @else {
+                      Esta &eacute; a mensagem que ser&aacute; enviada, j&aacute; com os dados de cada
+                      oficial.
+                    }
+                  </p>
+                </div>
 
-              @if (editandoTemplate) {
-                <button type="button" class="btn-restaurar" (click)="restaurarTemplate()">
-                  Restaurar padr&atilde;o
-                </button>
+                @if (editandoTemplate) {
+                  <button type="button" class="btn-restaurar" (click)="restaurarTemplate()">
+                    Restaurar padr&atilde;o
+                  </button>
 
-                <button type="button" class="btn-concluir" (click)="salvarTemplate()">
-                  <i class="bi bi-check-lg"></i>
-                  Concluir
-                </button>
-              } @else {
-                <button type="button" class="btn-editar-template" (click)="editarTemplate()">
-                  <i class="bi bi-pencil"></i>
-                  Editar
-                </button>
-              }
-            </div>
-
-            @if (!editandoTemplate) {
-              <div class="template-preview">
-                {{ previaMensagem(aniversariantes[0] ?? null) }}
-              </div>
-            } @else {
-              <textarea class="template-textarea" rows="5" [(ngModel)]="templateMensagem"></textarea>
-
-              <div class="template-variaveis">
-                @for (v of variaveisTemplate; track v) {
-                  <button type="button" (click)="inserirVariavel(v)">
-                    {{ v }}
+                  <button type="button" class="btn-concluir" (click)="salvarTemplate()">
+                    <i class="bi bi-check-lg"></i>
+                    Concluir
+                  </button>
+                } @else {
+                  <button type="button" class="btn-editar-template" (click)="editarTemplate()">
+                    <i class="bi bi-pencil"></i>
+                    Editar
                   </button>
                 }
               </div>
-            }
-          </div>
+
+              @if (!editandoTemplate) {
+                <div class="template-preview">
+                  {{ previaMensagem(aniversariantes[0] ?? null) }}
+                </div>
+              } @else {
+                <textarea class="template-textarea" rows="5" [(ngModel)]="templateMensagem"></textarea>
+
+                <div class="template-variaveis">
+                  @for (v of variaveisTemplate; track v) {
+                    <button type="button" (click)="inserirVariavel(v)">
+                      {{ v }}
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          }
 
         @for (bloco of aniversariantesPorDia; track bloco.dia) {
           <div class="aniversario-bloco">

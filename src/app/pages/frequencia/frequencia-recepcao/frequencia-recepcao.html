@@ -1,0 +1,265 @@
+<div class="frequencia-container">
+  <app-breadcrumb [itens]="itens" />
+
+  <div class="page-header">
+    <div>
+      <h2>Frequ&ecirc;ncia</h2>
+
+      <p>
+        Abra a chamada do dia e mostre o QR Code para os membros
+        registrarem a presen&ccedil;a pelo celular.
+      </p>
+    </div>
+  </div>
+
+  @if (unidadeId) {
+    <div class="unidade-barra">
+      <i class="bi bi-building"></i>
+
+      <div class="unidade-info">
+        <span class="unidade-rotulo">Unidade da chamada</span>
+
+        <strong>{{ unidadeNome }}</strong>
+
+        @if (unidadeTipo) {
+          <span class="unidade-meta">
+            {{ unidadeTipo }}
+            &mdash;
+            {{ dataHoje | date: 'dd/MM/yyyy' }}
+          </span>
+        }
+      </div>
+
+      @if (temMaisDeUmaUnidade) {
+        <div class="seletor-area">
+          <button
+            type="button"
+            class="btn-trocar-unidade"
+            (click)="seletorAberto = !seletorAberto"
+          >
+            <i class="bi bi-arrow-left-right"></i>
+            Trocar
+          </button>
+
+          @if (seletorAberto) {
+            <div class="seletor-lista">
+              @for (u of unidades; track u.id) {
+                <button
+                  type="button"
+                  class="seletor-item"
+                  [class.ativo]="u.id === unidadeId"
+                  (click)="trocarUnidade(u.id)"
+                >
+                  <strong>{{ u.nome }}</strong>
+                  <span>{{ u.tipo }}</span>
+
+                  @if (u.id === unidadeId) {
+                    <i class="bi bi-check-lg"></i>
+                  }
+                </button>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  @if (!unidadeId) {
+    <div class="aviso-card">
+      <i class="bi bi-exclamation-triangle"></i>
+      <div>
+        <strong>Sem unidade vinculada</strong>
+        <span>
+          Seu usu&aacute;rio n&atilde;o est&aacute; ligado a nenhuma unidade, ent&atilde;o n&atilde;o
+          h&aacute; como abrir uma chamada.
+        </span>
+      </div>
+    </div>
+  }
+
+  @if (unidadeId && !token) {
+    <div class="abertura-card">
+      <div class="abertura-info">
+        <span class="rotulo">Unidade</span>
+        <strong>{{ unidadeNome }}</strong>
+
+        <span class="rotulo">Reuni&atilde;o de hoje</span>
+        <strong>{{ dataHoje | date: 'dd/MM/yyyy' }}</strong>
+      </div>
+
+      <button
+        type="button"
+        class="btn-abrir"
+        (click)="gerarQr()"
+        [disabled]="gerando"
+      >
+        @if (gerando) {
+          Gerando...
+        } @else {
+          <i class="bi bi-qr-code"></i>
+          Gerar QR Code do dia
+        }
+      </button>
+
+      <p class="abertura-ajuda">
+        O QR Code vale at&eacute; o fim do dia. Quem chegar l&ecirc; o c&oacute;digo,
+        informa o nome e tem a presen&ccedil;a registrada.
+      </p>
+    </div>
+  }
+
+  @if (token) {
+    <div class="chamada-grid">
+
+      <!-- QR CODE -->
+      <div class="qr-card">
+        <div class="card-titulo">
+          <i class="bi bi-qr-code"></i>
+          QR Code da chamada
+        </div>
+
+        <div class="qr-area">
+          <qrcode
+            [qrdata]="urlPublica"
+            [width]="280"
+            [errorCorrectionLevel]="'M'"
+          ></qrcode>
+        </div>
+
+        <p class="qr-instrucao">
+          Aponte a c&acirc;mera do celular para o c&oacute;digo.
+        </p>
+
+        <div class="link-caixa">
+          <span class="link-texto">{{ urlPublica }}</span>
+
+          <button type="button" class="btn-copiar" (click)="copiarLink()">
+            <i class="bi bi-clipboard"></i>
+            Copiar
+          </button>
+        </div>
+
+        <div class="qr-acoes">
+          <a
+            class="btn-abrir-pagina"
+            [href]="urlPublica"
+            target="_blank"
+            rel="noopener"
+          >
+            <i class="bi bi-box-arrow-up-right"></i>
+            Abrir a p&aacute;gina p&uacute;blica
+          </a>
+
+          <button
+            type="button"
+            class="btn-reemitir"
+            (click)="reemitirQr()"
+            [disabled]="gerando"
+            title="Invalida o QR atual e gera outro"
+          >
+            @if (gerando) {
+              Reemitindo...
+            } @else {
+              <i class="bi bi-arrow-repeat"></i>
+              Reemitir QR
+            }
+          </button>
+
+          <button
+            type="button"
+            class="btn-revogar"
+            (click)="revogarQr()"
+            [disabled]="revogando"
+          >
+            @if (revogando) {
+              Revogando...
+            } @else {
+              <i class="bi bi-slash-circle"></i>
+              Revogar QR
+            }
+          </button>
+        </div>
+      </div>
+
+      <!-- PRESEN&Ccedil;AS -->
+      <div class="presencas-card">
+        <div class="card-titulo">
+          <i class="bi bi-people"></i>
+          Presen&ccedil;as registradas
+
+          <span class="contador">{{ totalPresencas }}</span>
+
+          @if (totalVisitantes > 0) {
+            <span class="contador-visitantes">
+              {{ totalVisitantes }} visitante(s)
+            </span>
+          }
+
+          <button
+            type="button"
+            class="btn-atualizar"
+            (click)="atualizarAgora()"
+            [disabled]="carregandoPresencas"
+            title="Buscar as presen&ccedil;as mais recentes"
+          >
+            <i class="bi bi-arrow-clockwise"></i>
+            Atualizar
+          </button>
+        </div>
+
+        @if (carregandoPresencas && presencas.length === 0) {
+          <div class="empty-state">
+            <i class="bi bi-hourglass-split"></i>
+            <p>Carregando...</p>
+          </div>
+        }
+
+        @if (!carregandoPresencas && presencas.length === 0) {
+          <div class="empty-state">
+            <i class="bi bi-inbox"></i>
+            <p>Aguardando as primeiras respostas.</p>
+          </div>
+        }
+
+        @if (presencas.length > 0) {
+          <ul class="presenca-lista">
+            @for (presenca of presencas; track presenca.id) {
+              <li class="presenca-item">
+                <div class="presenca-nome">
+                  <strong>{{ presenca.nome }}</strong>
+
+                  @if (presenca.visitante) {
+                    <span class="selo-visitante">Visitante</span>
+                  }
+                </div>
+
+                <div class="presenca-meta">
+                  <span
+                    class="selo-chamada"
+                    [class.compareceu]="presenca.chamada === 'C'"
+                    [class.justificou]="presenca.chamada === 'J'"
+                    [class.faltou]="presenca.chamada === 'F'"
+                  >
+                    {{ rotuloPresenca(presenca) }}
+                  </span>
+
+                  <span class="presenca-hora">
+                    {{ hora(presenca.registradoEm) }}
+                  </span>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+
+        <p class="atualiza-aviso">
+          <i class="bi bi-arrow-repeat"></i>
+          Atualiza&ccedil;&atilde;o autom&aacute;tica a cada minuto, pausada
+          quando esta aba sai de foco.
+        </p>
+      </div>
+
+    </div>
+  }
+</div>

@@ -2,9 +2,16 @@ import {CommonModule} from '@angular/common';
 import {ChangeDetectorRef,Component,OnInit,inject} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {TesourariaService,CatalogosTesouraria,UnidadeTesouraria,ReuniaoTesouraria,LancamentoTesouraria,SaldoImplantacaoTesouraria,FonteTesouraria,FornecedorTesouraria} from '../../services/tesouraria.service';
+import { Breadcrumb, ItemBreadcrumb } from '../../components/breadcrumb/breadcrumb';
 
 const hoje=()=>new Date().toLocaleDateString('en-CA');
-@Component({selector:'app-tesouraria',standalone:true,imports:[CommonModule,FormsModule],templateUrl:'./tesouraria.html',styleUrl:'./tesouraria.scss'})
+@Component({
+  selector:'app-tesouraria',
+  standalone:true,
+  imports:[CommonModule,FormsModule, Breadcrumb],
+  templateUrl:'./tesouraria.html',
+  styleUrl:'./tesouraria.scss'
+})
 export class Tesouraria implements OnInit {
   private api=inject(TesourariaService);
   private cd=inject(ChangeDetectorRef);
@@ -27,6 +34,13 @@ export class Tesouraria implements OnInit {
   dataReuniao=hoje(); observacaoReuniao='';
   conta={nome:'Caixa',tipo:'CAIXA',dataSaldoInicial:hoje(),saldoInicial:'0',bancoNome:'',agencia:'',contaNumero:''};
   form={dataLancamento:hoje(),tipo:'RECEITA',contaId:'',categoriaId:'',contraparteId:'',origem:'CADASTRADA',unidadeRelacionadaId:'',nomeExterno:'',valor:'',finalidade:'',formaPagamento:'DINHEIRO',observacao:''};
+  
+  itens: ItemBreadcrumb[] = [
+      { label: 'Início', routerLink: '/home', icone: 'bi-house' },
+      { label: 'Conselhos-Praesidia', routerLink: '/afiliacao', icone: 'bi-diagram-3' },
+      { label: 'Oficiais', routerLink: '/oficiais', icone: 'bi-people' }
+    ];
+
   get podeCadastrarSaldoInicial(){
     return this.gestor && !!this.saldoImplantacao && !this.saldoImplantacao.registro &&
       !this.saldoImplantacao.possuiReuniaoFechada && Number(this.saldoImplantacao.saldoInicialContas)===0;
@@ -51,6 +65,7 @@ export class Tesouraria implements OnInit {
     return !!this.reuniao && /^\d{4}-\d{2}-\d{2}$/.test(dia) &&
       dia <= this.dataMaximaLancamento;
   }
+
   selecionarReuniao(reuniaoId: string): void {
     if (this.reuniaoId !== reuniaoId) {
       this.reuniaoId = reuniaoId;

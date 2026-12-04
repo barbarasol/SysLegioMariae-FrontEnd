@@ -32,12 +32,6 @@
   object-fit: contain;
 }
 
-.sidebar-menu {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
 .menu-item {
   display: flex;
   align-items: center;
@@ -190,10 +184,36 @@ aside i {
   gap: 5px;
 }
 
+/* Scroll personalizado do menu lateral */
 .sidebar-menu {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+
+  /* Firefox */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+}
+
+/* Chrome, Edge e Safari */
+.sidebar-menu::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar-menu::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 8px 0;
+}
+
+.sidebar-menu::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.30);
+  border-radius: 10px;
+  transition: background 0.2s ease;
+}
+
+.sidebar-menu::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.65);
 }
 
 app-platform-owner-menu {
