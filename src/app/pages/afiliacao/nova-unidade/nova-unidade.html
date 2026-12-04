@@ -441,8 +441,18 @@
                 name="filtroMunicipio"
                 placeholder="Filtrar municípios/localidades..."
                 [(ngModel)]="filtroMunicipio"
+                (keyup.enter)="pesquisarMunicipiosManualmente()"
                 [disabled]="carregandoMunicipios"
               >
+              <button type="button" class="btn btn-outline-primary mt-2"
+                      (click)="pesquisarMunicipiosManualmente()"
+                      [disabled]="carregando || carregandoMunicipios || !solicitacao.ufId">
+                <i class="bi bi-search"></i>
+                {{ carregandoMunicipios ? 'Pesquisando...' : 'Pesquisar Municípios' }}
+              </button>
+              @if (!carregandoMunicipios && municipiosFiltrados.length === 0) {
+                <small class="campo-ajuda d-block">Nenhum município na pesquisa atual. Limpe o filtro e clique em Pesquisar Municípios para listar os cadastrados na UF.</small>
+              }
             }
 
             <div class="seletor-com-acao">
@@ -527,15 +537,22 @@
           <div class="full-width">
             <label>Subdivisão Local</label>
 
-            @if (solicitacao.municipioId && subdivisoesLocais.length > 0) {
+            @if (solicitacao.municipioId) {
               <input
                 type="text"
                 class="form-control filtro-localizacao"
                 name="filtroSubdivisao"
                 placeholder="Filtrar região administrativa, distrito, bairro administrativo..."
                 [(ngModel)]="filtroSubdivisao"
+                (keyup.enter)="pesquisarSubdivisoesManualmente()"
                 [disabled]="carregandoSubdivisoes"
               >
+              <button type="button" class="btn btn-outline-primary mt-2"
+                      (click)="pesquisarSubdivisoesManualmente()"
+                      [disabled]="carregando || carregandoSubdivisoes || !solicitacao.municipioId">
+                <i class="bi bi-search"></i>
+                {{ carregandoSubdivisoes ? 'Pesquisando...' : 'Pesquisar Subdivisões' }}
+              </button>
             }
 
             <div class="seletor-com-acao">
@@ -860,6 +877,13 @@
                     }
                   </select>
                 </div>
+                @if (cepEdicaoIgrejaSemRa && igrejaEdicao.subdivisaoLocalId) {
+                  <div class="full-width">
+                    <label><input type="checkbox" name="vincularCepRaIgrejaEdicao"
+                      [(ngModel)]="cadastrarVinculoCepRaEdicaoIgreja" />
+                      Registrar vínculo deste CEP com a RA selecionada (somente administrador global)</label>
+                  </div>
+                }
                 <div>
                   <label>Celular</label>
                   <input class="form-control" name="edicaoIgrejaCelular"
@@ -1045,6 +1069,14 @@
                     disabled
                   >
                 </div>
+
+                @if (ehBrasil && codigoPostalEncontrado && !codigoPostalEncontrado.subdivisaoLocalId && solicitacao.subdivisaoLocalId) {
+                  <div class="full-width">
+                    <label><input type="checkbox" name="vincularCepRaNovaIgreja"
+                      [(ngModel)]="cadastrarVinculoCepRaNovaIgreja" />
+                      Registrar vínculo deste CEP com a RA selecionada (somente administrador global)</label>
+                  </div>
+                }
 
                 <div class="full-width">
                   <label>Logradouro</label>
@@ -1334,6 +1366,28 @@
             <i class="bi bi-info-circle"></i>
             <strong>{{ nomeTipoSelecionado }}</strong> é o nível mais alto da
             estrutura e não possui unidade superior.
+          </div>
+        }
+        @if (exigeSuperior) {
+          <div class="form-grid" style="margin-top: 16px">
+            <div>
+              <label for="distanciaConselho">Distância até o Conselho Superior (km)</label>
+              <input id="distanciaConselho" name="distanciaConselho" class="form-control"
+                     type="text" inputmode="decimal" maxlength="8" placeholder="Ex.: 125,50"
+                     [(ngModel)]="solicitacao.distanciaConselho" [disabled]="carregando" />
+              @if (!distanciaConselhoValida) {
+                <small class="campo-ajuda campo-ajuda-alerta">Informe de 0 a 99999,99 com até duas casas decimais.</small>
+              }
+            </div>
+            <div>
+              <label for="horasDistanciaConselho">Tempo de deslocamento até o Conselho Superior (até HHH:MM)</label>
+              <input id="horasDistanciaConselho" name="horasDistanciaConselho" class="form-control"
+                     type="text" inputmode="text" maxlength="6" placeholder="Ex.: 120:30"
+                     [(ngModel)]="solicitacao.horasDistanciaConselho" [disabled]="carregando" />
+              @if (!horasDistanciaConselhoValida) {
+                <small class="campo-ajuda campo-ajuda-alerta">Use H:MM, HH:MM ou HHH:MM, com minutos de 00 a 59 (até 999:59).</small>
+              }
+            </div>
           </div>
         }
       </div>
@@ -1735,6 +1789,13 @@
               Não se aplica
             }
           </p>
+
+          @if (exigeSuperior) {
+            <p><strong>Distância até o Conselho Superior:</strong>
+              {{ solicitacao.distanciaConselho || 'Não informada' }}{{ solicitacao.distanciaConselho ? ' km' : '' }}</p>
+            <p><strong>Tempo de deslocamento até o Conselho Superior:</strong>
+              {{ solicitacao.horasDistanciaConselho || 'Não informado' }}</p>
+          }
 
           <p>
             <strong>Justificativa:</strong>

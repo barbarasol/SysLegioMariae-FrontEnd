@@ -32,6 +32,10 @@ export class NovaUnidade implements OnInit {
   etapa = 1;
   modo: 'novo' | 'editar' | 'excluir' = 'novo';
   subdivisaoLocalAlteradaPeloUsuario = false;
+  cadastrarVinculoCepRaNovaIgreja = false;
+  cadastrarVinculoCepRaEdicaoIgreja = false;
+  cepEdicaoIgrejaSemRa = false;
+
   unidadeId: string | null = null;
   // Status real retornado pelo backend ao editar/excluir uma unidade.
   statusAprovacao: string | null = null;
@@ -243,6 +247,8 @@ export class NovaUnidade implements OnInit {
       fusoHorario: '',
       tipoSuperior: '',
       unidadeSuperiorId: '',
+      distanciaConselho: '',
+      horasDistanciaConselho: '',
       justificativa: ''
     };
   }
@@ -424,20 +430,20 @@ export class NovaUnidade implements OnInit {
   }
 
   get municipiosFiltrados(): MunicipioOpcao[] {
-    const filtro = this.filtroMunicipio.trim().toLocaleLowerCase();
+    const filtro = this.normalizarNomeGeografico(this.filtroMunicipio);
 
     if (!filtro) {
       return this.municipios;
     }
 
     return this.municipios.filter(
-      (item) => item.nome.toLocaleLowerCase().includes(filtro) ||
+      (item) => this.normalizarNomeGeografico(item.nome).includes(filtro) ||
       item.id === this.solicitacao.municipioId
     );
   }
 
   get subdivisoesFiltradas(): SubdivisaoLocalOpcao[] {
-    const filtro = this.filtroSubdivisao.trim().toLocaleLowerCase();
+    const filtro = this.normalizarNomeGeografico(this.filtroSubdivisao);
 
     if (!filtro) {
       return this.subdivisoesLocais;
@@ -450,7 +456,8 @@ export class NovaUnidade implements OnInit {
         item.codigo ?? ''
       ].join(' ').toLocaleLowerCase();
 
-      return texto.includes(filtro) || item.id === this.solicitacao.subdivisaoLocalId;
+      return this.normalizarNomeGeografico(texto).includes(filtro) ||
+        item.id === this.solicitacao.subdivisaoLocalId;
     });
   }
 
@@ -463,7 +470,9 @@ export class NovaUnidade implements OnInit {
       return true;
     }
 
-    return !!this.solicitacao.codigoPostalSelecaoId;
+    // O CEP pode ser informado manualmente quando os serviços públicos não
+    // o localizam. O servidor confirma a situação e valida o Município/UF.
+    return this.solicitacao.codigoPostal.replace(/\D/g, '').length === 8;
   }
 
   get novaParoquiaValida(): boolean {
@@ -505,6 +514,16 @@ export class NovaUnidade implements OnInit {
     return emails.every((email) => padrao.test(email));
   }
 
+  get distanciaConselhoValida(): boolean {
+    const texto = this.solicitacao.distanciaConselho.trim().replace(',', '.');
+    return !texto || (/^\d{1,5}(?:\.\d{1,2})?$/.test(texto) && Number(texto) <= 99999.99);
+  }
+
+  get horasDistanciaConselhoValida(): boolean {
+    const texto = this.solicitacao.horasDistanciaConselho.trim();
+    return !texto || /^\d{1,3}:[0-5]\d$/.test(texto);
+  }
+
   get etapaValida(): boolean {
     if (this.etapa === 1) {
       return (
@@ -523,7 +542,7 @@ export class NovaUnidade implements OnInit {
     }
 
     if (this.etapa === 2) {
-      return (
+      return this.distanciaConselhoValida && this.horasDistanciaConselhoValida && (
         !this.exigeSuperior ||
         (
           !!this.solicitacao.tipoSuperior &&
@@ -765,9 +784,9 @@ export class NovaUnidade implements OnInit {
           if (!resultado.encontrado || encontrados.length === 0) {
             this.codigoPostalEncontrado = null;
             this.solicitacao.codigoPostalSelecaoId = '';
-            this.codigoPostalNovo = false;
+            this.codigoPostalNovo = true;
             this.mensagemCodigoPostal =
-              'CEP não encontrado nos serviços públicos consultados. No Brasil não é permitido cadastrar CEP manualmente neste fluxo.';
+              'CEP não localizado. Selecione manualmente UF, Município e, quando existente, Subdivisão Local. É possível cadastrar a Igreja com esse CEP; o Backend verificará novamente a API e preservará os dados informados manualmente se o CEP continuar não localizado.';
             return;
           }
 
@@ -1147,6 +1166,8 @@ export class NovaUnidade implements OnInit {
     this.cepEdicaoSeq++;
     this.resultadosCepEdicao = [];
     this.mensagemCepEdicao = '';
+    this.cepEdicaoIgrejaSemRa = false;
+    this.cadastrarVinculoCepRaEdicaoIgreja = false;
     this.exibirEdicaoParoquia = true;
   }
 
@@ -1168,6 +1189,8 @@ export class NovaUnidade implements OnInit {
     this.cepEdicaoSeq++;
     this.resultadosCepEdicao = [];
     this.mensagemCepEdicao = '';
+    this.cadastrarVinculoCepRaEdicaoIgreja = false;
+    this.cepEdicaoIgrejaSemRa = false;
     if (this.ehBrasil && this.igrejaEdicao.codigoPostal.replace(/\D/g, '').length === 8) {
       this.pesquisarCepEdicao();
     }
@@ -1223,6 +1246,8 @@ export class NovaUnidade implements OnInit {
     this.igrejaEdicao.logradouro = (item.logradouro ?? '').toLocaleUpperCase('pt-BR');
     this.igrejaEdicao.bairro = (item.bairro ?? '').toLocaleUpperCase('pt-BR');
     this.igrejaEdicao.subdivisaoLocalId = item.subdivisaoLocalId ?? '';
+    this.cepEdicaoIgrejaSemRa = item.ufSigla?.toUpperCase() === 'DF' && !item.subdivisaoLocalId;
+    this.cadastrarVinculoCepRaEdicaoIgreja = false;
     this.resultadosCepEdicao = [];
     this.mensagemCepEdicao = item.ufSigla?.toUpperCase() === 'DF' && !item.subdivisaoLocalId
       ? 'CEP localizado, mas sem RA identificada. Selecione a RA manualmente.'
@@ -1239,6 +1264,7 @@ export class NovaUnidade implements OnInit {
       municipioId: this.solicitacao.municipioId,
       subdivisaoLocalId: this.igrejaEdicao.subdivisaoLocalId || null,
       codigoPostal: this.igrejaEdicao.codigoPostal.trim() || null,
+      cadastrarVinculoCepRa: this.cepEdicaoIgrejaSemRa && this.cadastrarVinculoCepRaEdicaoIgreja,
       logradouro: this.igrejaEdicao.logradouro.trim().toLocaleUpperCase('pt-BR') || null,
       bairro: this.igrejaEdicao.bairro.trim().toLocaleUpperCase('pt-BR') || null,
       numeroLogradouro: this.igrejaEdicao.numeroLogradouro.trim().toLocaleUpperCase('pt-BR') || null,
@@ -1273,14 +1299,8 @@ export class NovaUnidade implements OnInit {
       return;
     }
 
-    if (
-      this.ehBrasil &&
-      this.solicitacao.codigoPostal.trim() &&
-      !this.solicitacao.codigoPostalSelecaoId
-    ) {
-      this.toastService.erro(
-        'Pesquise e valide o CEP pela API antes de cadastrar a Igreja/Paróquia/Sede, ou limpe o campo CEP.'
-      );
+    if (!this.codigoPostalBrasilValido) {
+      this.toastService.erro('Informe um CEP brasileiro de 8 dígitos ou deixe o CEP vazio.');
       return;
     }
 
@@ -1292,6 +1312,7 @@ export class NovaUnidade implements OnInit {
       this.solicitacao.bairro.toLocaleUpperCase('pt-BR');
 
     this.novaParoquia = this.novaParoquiaVazia();
+    this.cadastrarVinculoCepRaNovaIgreja = false;
     this.exibirCadastroParoquia = true;
   }
 
@@ -1302,17 +1323,6 @@ export class NovaUnidade implements OnInit {
 
   salvarNovaParoquia(): void {
     if (this.salvandoParoquia || !this.novaParoquiaValida) {
-      return;
-    }
-
-    if (
-      this.ehBrasil &&
-      this.solicitacao.codigoPostal.trim() &&
-      !this.solicitacao.codigoPostalSelecaoId
-    ) {
-      this.toastService.erro(
-        'No Brasil, o CEP deve ser localizado e validado pela API antes de salvar a Igreja/Paróquia/Sede.'
-      );
       return;
     }
 
@@ -1327,6 +1337,8 @@ export class NovaUnidade implements OnInit {
           this.solicitacao.subdivisaoLocalId || null,
         codigoPostal:
           this.solicitacao.codigoPostal.trim() || null,
+        cadastrarVinculoCepRa: this.cadastrarVinculoCepRaNovaIgreja &&
+          !!this.codigoPostalEncontrado && !this.codigoPostalEncontrado.subdivisaoLocalId,
         tipoLogradouro:
           this.solicitacao.tipoLogradouro.trim() || null,
         logradouro:
@@ -1563,20 +1575,42 @@ export class NovaUnidade implements OnInit {
     return prefixos.length === 1 ? prefixos[0] : undefined;
   }
 
+  /** Consulta os municípios existentes independentemente do resultado do CEP. */
+  pesquisarMunicipiosManualmente(): void {
+    if (!this.solicitacao.ufId) {
+      this.toastService.erro('Selecione a UF/Divisão Administrativa antes de pesquisar municípios.');
+      return;
+    }
+    // O catálogo inteiro da UF é pequeno (DF tem Brasília). A busca local
+    // ignora acentos, ao contrário do ILIKE usado no endpoint.
+    this.carregarMunicipios();
+  }
+
+  /** Busca subdivisões cadastradas para o município selecionado, inclusive após CEP não encontrado. */
+  pesquisarSubdivisoesManualmente(): void {
+    if (!this.solicitacao.municipioId) {
+      this.toastService.erro('Selecione o Município/Localidade antes de pesquisar subdivisões.');
+      return;
+    }
+    // Também evita falhas na busca por RA sem acentos (ex.: CEILANDIA).
+    this.carregarSubdivisoesLocais();
+  }
+
   carregarMunicipios(
     municipioSelecionar?: string,
     subdivisaoSelecionar?: string,
     municipioNome?: string,
     subdivisaoNome?: string,
     bairroCep?: string,
-    subdivisaoCodigo?: string
+    subdivisaoCodigo?: string,
+    filtroPesquisa?: string
   ): void {
     const ufId = this.solicitacao.ufId;
     if (!ufId) return;
     const seq = ++this.municipiosConsultaSeq;
     this.carregandoMunicipios = true;
 
-    this.cadastroUnidadeService.listarMunicipios(ufId)
+    this.cadastroUnidadeService.listarMunicipios(ufId, filtroPesquisa || undefined)
       .pipe(finalize(() => {
         if (seq === this.municipiosConsultaSeq) {
           this.carregandoMunicipios = false;
@@ -1586,7 +1620,12 @@ export class NovaUnidade implements OnInit {
       .subscribe({
         next: (municipios) => {
           if (seq !== this.municipiosConsultaSeq || this.solicitacao.ufId !== ufId) return;
-          this.municipios = municipios;
+          const selecionadoAnterior = this.municipios.find(
+            item => String(item.id) === String(this.solicitacao.municipioId)
+          );
+          this.municipios = selecionadoAnterior &&
+            !municipios.some(item => String(item.id) === String(selecionadoAnterior.id))
+            ? [selecionadoAnterior, ...municipios] : municipios;
           if (municipioSelecionar || municipioNome) {
             const encontrado = this.municipioPorCep(municipios, municipioSelecionar, municipioNome);
             if (encontrado) {
@@ -1611,7 +1650,8 @@ export class NovaUnidade implements OnInit {
     subdivisaoSelecionar?: string,
     subdivisaoNome?: string,
     bairroCep?: string,
-    subdivisaoCodigo?: string
+    subdivisaoCodigo?: string,
+    filtroPesquisa?: string
   ): void {
     const municipioId = this.solicitacao.municipioId;
     if (!municipioId) {
@@ -1620,7 +1660,7 @@ export class NovaUnidade implements OnInit {
     }
     const seq = ++this.subdivisoesConsultaSeq;
     this.carregandoSubdivisoes = true;
-    this.cadastroUnidadeService.listarSubdivisoesLocais(municipioId)
+    this.cadastroUnidadeService.listarSubdivisoesLocais(municipioId, filtroPesquisa || undefined)
       .pipe(finalize(() => {
         if (seq === this.subdivisoesConsultaSeq) {
           this.carregandoSubdivisoes = false;
@@ -1630,7 +1670,12 @@ export class NovaUnidade implements OnInit {
       .subscribe({
         next: (subdivisoes) => {
           if (seq !== this.subdivisoesConsultaSeq || this.solicitacao.municipioId !== municipioId) return;
-          this.subdivisoesLocais = subdivisoes;
+          const selecionadaAnterior = this.subdivisoesLocais.find(
+            item => String(item.id) === String(this.solicitacao.subdivisaoLocalId)
+          );
+          this.subdivisoesLocais = selecionadaAnterior &&
+            !subdivisoes.some(item => String(item.id) === String(selecionadaAnterior.id))
+            ? [selecionadaAnterior, ...subdivisoes] : subdivisoes;
           if (subdivisaoSelecionar || subdivisaoNome || subdivisaoCodigo || bairroCep) {
             const encontrada = this.subdivisaoPorCep(
               subdivisoes, subdivisaoSelecionar, subdivisaoNome, bairroCep, subdivisaoCodigo
@@ -1908,6 +1953,12 @@ export class NovaUnidade implements OnInit {
         unidadeSuperiorId: this.exigeSuperior
           ? this.solicitacao.unidadeSuperiorId
           : null,
+        distanciaConselho: this.exigeSuperior
+          ? (this.solicitacao.distanciaConselho.trim().replace(',', '.') || null)
+          : null,
+        horasDistanciaConselho: this.exigeSuperior
+          ? (this.solicitacao.horasDistanciaConselho.trim() || null)
+          : null,
         observacao:
           this.solicitacao.justificativa.trim() || null
       };
@@ -2053,6 +2104,8 @@ export class NovaUnidade implements OnInit {
             this.carregarFusosHorarios(unidade.fusoHorario);
           }
           this.solicitacao.unidadeSuperiorId = unidade.unidadeSuperiorId ?? '';
+          this.solicitacao.distanciaConselho = unidade.distanciaConselho ?? '';
+          this.solicitacao.horasDistanciaConselho = unidade.horasDistanciaConselho ?? '';
           this.solicitacao.justificativa = unidade.observacao ?? '';
 
           this.carregarLocalizacaoEdicao(unidade);

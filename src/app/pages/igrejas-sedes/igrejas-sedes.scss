@@ -1,0 +1,65 @@
+.igrejas-container { max-width: 1450px; margin: 0 auto; padding: 20px; }
+.cabecalho { margin: 16px 0 24px; }
+.cabecalho h2 { font-size: 1.65rem; font-weight: 700; margin-bottom: 6px; }
+.cabecalho p, .titulo-painel p { color: var(--bs-secondary-color, #64748b); margin: 0; }
+.painel { background: var(--bs-body-bg, #fff); border: 1px solid var(--bs-border-color, #dbe2ea); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+.painel h3 { font-size: 1.15rem; font-weight: 700; margin-bottom: 18px; }
+.campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
+.campo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.campo label { font-weight: 600; font-size: .9rem; }
+.largura-total { grid-column: 1 / -1; }
+.largura-total > .form-select { margin-top: 6px; }
+.acoes { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.titulo-painel { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.titulo-painel h3 { margin-bottom: 6px; }
+.detalhes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+.detalhes > div { display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+.detalhes strong { color: var(--bs-secondary-color, #64748b); font-size: .83rem; }
+.aviso { display: block; font-size: .88rem; color: var(--bs-secondary-color, #64748b); margin-top: 12px; }
+.erro { color: #b91c1c; margin-top: 12px; }
+.edicao { margin-top: 20px; }
+.cep-row { display: flex; gap: 8px; }
+.cep-row .form-control { min-width: 0; flex: 1; }
+.tabela-scroll { overflow-x: auto; }
+.table { min-width: 680px; }
+.table th { white-space: nowrap; }
+@media (max-width: 750px) { .igrejas-container { padding: 12px; } .campos, .detalhes { grid-template-columns: minmax(0, 1fr); } .cep-row { flex-wrap: wrap; } }
+
+/* Informações de reunião diretamente abaixo do nome da unidade vinculada. */
+.unidade-reuniao { display: flex; align-items: flex-start; gap: 6px; margin-top: 5px; font-size: .85rem; font-weight: 400; color: var(--bs-secondary-color, #64748b); white-space: normal; }
+.unidade-reuniao i { margin-top: 2px; flex-shrink: 0; }
+.unidade-reuniao strong { font-weight: 600; }
+
+/* Tabela de resultados após pesquisa por País, UF, Município ou RA. */
+.tabela-igrejas { margin-top: 16px; }
+.tabela-igrejas .table { min-width: 900px; }
+.tabela-igrejas td { vertical-align: middle; white-space: normal; }
+.tabela-igrejas .coluna-acao { text-align: center; white-space: nowrap; }
+.tabela-igrejas .table-active { --bs-table-bg: var(--bs-secondary-bg, #eaf2ff); }
+
+/* Igreja/Sede sem Legião de Maria: nenhuma unidade ativa vinculada.
+   Define variáveis de tabela do Bootstrap para vencer a alternância table-striped
+   e aplica às células para abranger a linha inteira, inclusive no hover/seleção. */
+.tabela-igrejas .table > tbody > tr.igreja-sem-legiao {
+  --bs-table-bg: #fce8e8;
+  --bs-table-striped-bg: #f8dada;
+  --bs-table-hover-bg: #f4caca;
+  --bs-table-active-bg: #f6d1d1;
+  --bs-table-color: #8b1e23;
+  --bs-table-striped-color: #8b1e23;
+  --bs-table-hover-color: #8b1e23;
+  --bs-table-active-color: #8b1e23;
+}
+.tabela-igrejas .table > tbody > tr.igreja-sem-legiao > * {
+  color: #8b1e23;
+  border-bottom-color: #e8b6b6;
+}
+.tabela-igrejas .table > tbody > tr.igreja-sem-legiao .btn-outline-primary {
+  color: #8b1e23;
+  border-color: #b94a51;
+}
+.tabela-igrejas .table > tbody > tr.igreja-sem-legiao .btn-outline-primary:hover {
+  color: #fff;
+  background-color: #9b292f;
+  border-color: #9b292f;
+}

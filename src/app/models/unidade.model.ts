@@ -12,9 +12,14 @@ export interface CriarUnidadeRequest {
   tipoCodigo: TipoUnidadeCodigo;
   nome: string;
   nomeReduzido?: string | null;
-  cidade?: string | null;
-  estadoRegiao?: string | null;
-  paisCodigo?: string | null;
+  /** ID do município no cadastro geográfico. */
+  municipioId?: string;
+  /** Identificador da Igreja/Paróquia/Sede vinculada à unidade. */
+  igrejaId?: string;
+  /** Distância rodoviária até o conselho superior, em quilômetros. */
+  distanciaConselho?: number | string | null;
+  /** Duração H:MM ou HH:MM (máximo 99:59). */
+  horasDistanciaConselho?: string | null;
   dataConstituicao?: string | null;
   unidadeSuperiorId?: string | null;
   observacao?: string | null;

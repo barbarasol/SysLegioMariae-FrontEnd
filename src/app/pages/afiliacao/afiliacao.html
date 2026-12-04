@@ -83,7 +83,8 @@
                 [(ngModel)]="modoOrdenacao"
                 (ngModelChange)="aoTrocarOrdenacao()">
           <option value="estado">UF + Nome (alfabética)</option>
-          <option value="hierarquia">Hierarquia (pai → filhos)</option>
+          <option value="hierarquia">Superior → filiados → UF → conselho → nome</option>
+          <option value="hierarquia_tipo">Superior → filiados → conselho/praesidium → UF → nome</option>
         </select>
       </div>
     </div>
@@ -111,7 +112,7 @@
                 <tr class="linha-unidade" [class.linha-juvenil]="linha.unidade.tipo.includes('JUV')">
                   <th scope="row" class="col-unidade">
                     <div class="identificacao-unidade" [style.--nivel]="linha.unidade.nivel">
-                      <span class="tipo-unidade">{{ linha.unidade.tipoNome }}</span>
+                      <span class="tipo-unidade">{{ linha.unidade.tipoNome }} {{ numeroOrdemDaUnidade(linha.unidade) }}</span>
                       <div class="dados-unidade">
                         <strong>{{ linha.unidade.nome }}</strong>
                         <small>
@@ -119,6 +120,13 @@
                           {{ linha.unidade.cidade || '-' }} —
                           {{ linha.unidade.subdivisaoLocalNome || 'SUBDIVISÃO NÃO INFORMADA' }}
                         </small>
+                        @if (linha.unidade.unidadeSuperiorId && (distanciaConselhoDaLinha(linha.unidade) || horasDistanciaConselhoDaLinha(linha.unidade))) {
+                          <small class="referencia-numeros">
+                            Distância ao conselho superior:
+                            {{ distanciaConselhoDaLinha(linha.unidade) ? distanciaConselhoDaLinha(linha.unidade) + ' km' : 'Não informada' }}
+                            · Tempo: {{ horasDistanciaConselhoDaLinha(linha.unidade) || 'Não informado' }}
+                          </small>
+                        }
                         <small class="referencia-numeros">
                           @if (linha.unidade.numeros) {
                             Números: {{ linha.unidade.numeros.mes }}/{{ linha.unidade.numeros.ano }}

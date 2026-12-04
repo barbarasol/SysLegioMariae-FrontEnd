@@ -71,6 +71,8 @@ export interface UnidadeEstrutura {
   subdivisaoLocalNome: string | null;
   statusAprovacao: string;
   ativo: boolean;
+  distanciaConselho?: string | null;
+  horasDistanciaConselho?: string | null;
   numeros?: IndicadoresEstrutura | null;
 }
 
@@ -103,6 +105,8 @@ export interface UnidadeDetalhe {
   horarioFimReuniao: string | null;
   fusoHorario: string | null;
   unidadeSuperiorId: string | null;
+  distanciaConselho: string | null;
+  horasDistanciaConselho: string | null;
   observacao: string | null;
   statusAprovacao: string;
   ativo: boolean;
@@ -165,10 +169,17 @@ export interface BuscarCodigoPostalResponse {
 
 export interface IgrejaOpcao {
   id: string;
+  municipioId?: string;
+  municipioNome?: string;
+  ufId?: string;
+  ufNome?: string | null;
+  ufSigla?: string | null;
+  paisId?: string;
   nome: string;
   padre: string | null;
   status: string;
   subdivisaoLocalId: string | null;
+  subdivisaoLocalNome?: string | null;
   codigoPostal: string | null;
   logradouro: string | null;
   numeroLogradouro: string | null;
@@ -179,6 +190,27 @@ export interface IgrejaOpcao {
   telefone2: string | null;
   email: string | null;
   site: string | null;
+  totalConselhos?: number;
+  totalPraesidia?: number;
+}
+
+export interface UnidadeVinculadaIgreja {
+  id: string;
+  tipo: string;
+  tipoNome: string;
+  nome: string;
+  unidadeSuperiorId: string | null;
+  unidadeSuperiorNome: string | null;
+  unidadeSuperiorTipo: string | null;
+  statusAprovacao: string;
+  ativo: boolean;
+  diaReuniaoNome: string | null;
+  horarioInicioReuniao: string | null;
+  horarioFimReuniao: string | null;
+}
+
+export interface PermissaoEdicaoIgreja {
+  podeEditar: boolean;
 }
 
 export interface CriarUfRequest {
@@ -202,6 +234,7 @@ export interface CriarSubdivisaoLocalRequest {
 
 
 export interface CriarIgrejaRequest {
+  cadastrarVinculoCepRa?: boolean;
   nome: string;
   padre?: string | null;
   municipioId: string;
@@ -246,6 +279,8 @@ export interface CriarUnidadeRequest {
   horarioFimReuniao?: string | null;
   fusoHorario?: string | null;
   unidadeSuperiorId?: string | null;
+  distanciaConselho?: number | string | null;
+  horasDistanciaConselho?: string | null;
   observacao?: string | null;
 }
 
@@ -438,27 +473,33 @@ export class CadastroUnidadeService {
   }
 
   listarIgrejas(
-    municipioId: string,
-    subdivisaoLocalId?: string
+    municipioId?: string,
+    subdivisaoLocalId?: string,
+    ufId?: string,
+    paisId?: string
   ): Observable<IgrejaOpcao[]> {
-    let params = new HttpParams().set(
-      'municipioId',
-      municipioId
-    );
-
-    if (subdivisaoLocalId) {
-      params = params.set(
-        'subdivisaoLocalId',
-        subdivisaoLocalId
-      );
-    }
-
+    let params = new HttpParams();
+    if (paisId) params = params.set('paisId', paisId);
+    if (ufId) params = params.set('ufId', ufId);
+    if (municipioId) params = params.set('municipioId', municipioId);
+    if (subdivisaoLocalId) params = params.set('subdivisaoLocalId', subdivisaoLocalId);
     return this.http.get<IgrejaOpcao[]>(
       `${this.baseUrl}/igrejas`,
-      {
-        params,
-        withCredentials: true
-      }
+      { params, withCredentials: true }
+    );
+  }
+
+  listarUnidadesDaIgreja(id: string): Observable<UnidadeVinculadaIgreja[]> {
+    return this.http.get<UnidadeVinculadaIgreja[]>(
+      `${this.baseUrl}/igrejas/${encodeURIComponent(id)}/unidades`,
+      { withCredentials: true }
+    );
+  }
+
+  permissaoEdicaoIgreja(id: string): Observable<PermissaoEdicaoIgreja> {
+    return this.http.get<PermissaoEdicaoIgreja>(
+      `${this.baseUrl}/igrejas/${encodeURIComponent(id)}/permissao`,
+      { withCredentials: true }
     );
   }
 

@@ -24,9 +24,10 @@ export class UnidadeService {
         tipoCodigo: payload.tipoCodigo,
         nome: payload.nome.trim(),
         nomeReduzido: payload.nomeReduzido?.trim() || null,
-        cidade: payload.cidade?.trim() || null,
-        estadoRegiao: payload.estadoRegiao?.trim() || null,
-        paisCodigo: payload.paisCodigo || 'BR',
+        municipioId: payload.municipioId || null,
+        igrejaId: payload.igrejaId || null,
+        distanciaConselho: payload.distanciaConselho ?? null,
+        horasDistanciaConselho: payload.horasDistanciaConselho?.trim() || null,
         dataConstituicao: payload.dataConstituicao || null,
         unidadeSuperiorId: payload.unidadeSuperiorId || null,
         observacao: payload.observacao?.trim() || null
