@@ -128,9 +128,7 @@
       <div class="request-card">
 
         <div class="request-header">
-
           <div>
-
             <span
               class="badge-status"
               [class.pendente]="solicitacao.status === 'PENDENTE'"
@@ -140,51 +138,49 @@
               {{ rotulo(solicitacao.status) }}
             </span>
 
+            <!-- Identificação principal da unidade, sem repetir tipo/cidade em campos separados. -->
             <h4>
-              {{ solicitacao.unidadeNome }}
+              {{ solicitacao.unidadeTipo }} {{ solicitacao.unidadeNome }}
+              @if (solicitacao.unidadeCidade) {
+                — {{ solicitacao.unidadeCidade }}
+              }
+              @if (solicitacao.unidadeEstado) {
+                — {{ solicitacao.unidadeEstado }}
+              }
             </h4>
 
-          </div>
-
-          <span class="request-date">
-            {{ solicitacao.solicitadoEm | date: 'dd/MM/yyyy' }}
-          </span>
-
-        </div>
-
-        <div class="request-info">
-
-          <div>
-            <strong>Tipo:</strong>
-            {{ solicitacao.unidadeTipo }}
-          </div>
-
-          <div>
-            <strong>Solicitante:</strong>
-            {{ solicitacao.solicitanteNome || '-'
-            }}
-          </div>
-
-          <div>
-            <strong>Cidade:</strong>
-            {{ solicitacao.unidadeCidade || '-'
-            }}@if (solicitacao.unidadeEstado) {
-              - {{ solicitacao.unidadeEstado }}
+            @if (solicitacao.unidadeSuperior) {
+              <p class="text-muted mt-2 mb-0">
+                Filiado a
+                <strong>
+                  @if (solicitacao.unidadeSuperiorTipo) {
+                    {{ solicitacao.unidadeSuperiorTipo }}
+                  }
+                  {{ solicitacao.unidadeSuperior }}
+                </strong>
+                @if (solicitacao.unidadeSuperiorEstado) {
+                  — {{ solicitacao.unidadeSuperiorEstado }}
+                }
+              </p>
             }
           </div>
-
-          <div>
-            <strong>Unidade superior:</strong>
-            {{ solicitacao.unidadeSuperior || 'Nenhuma' }}
-          </div>
-
         </div>
 
-        @if (solicitacao.justificativa) {
-          <p class="request-justificativa">
-            {{ solicitacao.justificativa }}
-          </p>
-        }
+        <!-- Somente responsável pelo pedido e data/hora, sem repetir outros dados. -->
+        <div class="request-info">
+          <div>
+            <strong>Solicitante:</strong>
+            {{ solicitacao.solicitanteNome || 'Não informado' }}
+          </div>
+          <div>
+            <strong>Data/hora:</strong>
+            @if (solicitacao.solicitadoEm) {
+              {{ solicitacao.solicitadoEm | date: 'dd/MM/yyyy HH:mm' }}
+            } @else {
+              Não informada
+            }
+          </div>
+        </div>
 
         <div class="request-actions">
 

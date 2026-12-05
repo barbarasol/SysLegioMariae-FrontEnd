@@ -905,7 +905,7 @@
                          [(ngModel)]="igrejaEdicao.email" [disabled]="salvandoEdicaoParoquia">
                 </div>
                 <div class="full-width">
-                  <label>Site</label>
+                  <label>Site (Ex.: https://nome_site.com.br)</label>
                   <input class="form-control" name="edicaoIgrejaSite"
                          [(ngModel)]="igrejaEdicao.site" [disabled]="salvandoEdicaoParoquia">
                 </div>
@@ -1180,7 +1180,7 @@
                 </div>
 
                 <div>
-                  <label>Site</label>
+                  <label>Site (Ex.: https://nome_site.com.br)</label>
                   <input
                     type="text"
                     class="form-control"
@@ -1380,12 +1380,12 @@
               }
             </div>
             <div>
-              <label for="horasDistanciaConselho">Tempo de deslocamento até o Conselho Superior (até HHH:MM)</label>
+              <label for="horasDistanciaConselho">Tempo de deslocamento até o Conselho Superior (HH:MM)</label>
               <input id="horasDistanciaConselho" name="horasDistanciaConselho" class="form-control"
-                     type="text" inputmode="text" maxlength="6" placeholder="Ex.: 120:30"
+                     type="text" inputmode="text" maxlength="5" placeholder="Ex.: 02:30"
                      [(ngModel)]="solicitacao.horasDistanciaConselho" [disabled]="carregando" />
               @if (!horasDistanciaConselhoValida) {
-                <small class="campo-ajuda campo-ajuda-alerta">Use H:MM, HH:MM ou HHH:MM, com minutos de 00 a 59 (até 999:59).</small>
+                <small class="campo-ajuda campo-ajuda-alerta">Use HH:MM, com minutos de 00 a 59 (até 99:59).</small>
               }
             </div>
           </div>
@@ -1462,7 +1462,7 @@
           </div>
 
           <div>
-            <label>Site</label>
+            <label>Site (Ex.: https://nome_site.com.br)</label>
 
             <input
               type="text"
@@ -1470,7 +1470,6 @@
               name="siteUnidade"
               maxlength="255"
               autocomplete="url"
-              placeholder="https://..."
               [(ngModel)]="solicitacao.site"
               [disabled]="carregando"
             >

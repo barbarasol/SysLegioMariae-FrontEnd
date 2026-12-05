@@ -10,8 +10,7 @@ import {
   PresencaRegistrada,
   TokenReuniao
 } from '../../../models/frequencia.model';
-import { AuthService } from '../../../core/services/auth.service';
-import { FrequenciaService } from '../../../services/frequencia.service';
+import { FrequenciaService, UnidadeRecepcao } from '../../../services/frequencia.service';
 import { ToastService } from '../../../services/toast.service';
 import { mensagemDeErro } from '../../../services/usuario.service';
 import { QRCodeComponent } from 'angularx-qrcode';
@@ -29,18 +28,28 @@ import { DatePipe } from '@angular/common';
 })
 export class FrequenciaRecepcao implements OnInit, OnDestroy {
 
-  /** Unidade do usuario logado: a tela abre pronta nela. */
+  /** Unidade selecionada para geracao e acompanhamento do QR. */
   unidadeId: string | null = null;
   unidadeNome = '';
   unidadeTipo = '';
 
-  /** Unidades do usuario, para o seletor (quando houver mais de uma). */
-  unidades: Array<{ id: string; nome: string; tipo: string }> = [];
-
+  /** Lista retornada pelo Backend com autorizacao validada no banco. */
+  unidades: UnidadeRecepcao[] = [];
+  platformOwner = false;
+  carregandoUnidades = false;
+  erroUnidades = '';
+  buscaUnidade = '';
   seletorAberto = false;
 
-  /** Data de hoje, no formato AAAA-MM-DD. */
-  readonly dataHoje = new Date().toISOString().slice(0, 10);
+  /** Hoje pelo fuso local do navegador (sem desvio de dia por UTC). */
+  readonly dataHoje = (() => {
+    const hoje = new Date();
+    return [
+      hoje.getFullYear(),
+      String(hoje.getMonth() + 1).padStart(2, '0'),
+      String(hoje.getDate()).padStart(2, '0')
+    ].join('-');
+  })();
 
   token: TokenReuniao | null = null;
 
@@ -59,7 +68,6 @@ export class FrequenciaRecepcao implements OnInit, OnDestroy {
 
   constructor(
     private frequenciaService: FrequenciaService,
-    private authService: AuthService,
     private toastService: ToastService,
     private cdr: ChangeDetectorRef
   ) {}
@@ -115,33 +123,61 @@ export class FrequenciaRecepcao implements OnInit, OnDestroy {
   }
 
   /**
-   * A unidade vem do contexto do usuario logado.
-   *
-   * O `me()` devolve as unidades vinculadas; a primeira entra como
-   * padrao. Se o usuario tiver mais de uma, ele troca pelo seletor.
+   * Carrega as unidades autorizadas diretamente do Backend.
+   * O PLATFORM_OWNER pode escolher qualquer unidade ativa, mas nao
+   * selecionamos automaticamente uma unidade arbitraria para ele.
    */
   carregarUnidade(): void {
-    const contexto = this.authService.getContexto();
+    this.carregandoUnidades = true;
+    this.erroUnidades = '';
 
-    this.unidades = (contexto?.unidades ?? []).map((u) => ({
-      id: u.id,
-      nome: u.nome,
-      tipo: u.tipo
-    }));
+    this.frequenciaService.unidadesDaRecepcao()
+      .pipe(finalize(() => {
+        this.carregandoUnidades = false;
+        this.cdr.detectChanges();
+      }))
+      .subscribe({
+        next: (resultado) => {
+          this.platformOwner = resultado.platformOwner === true;
+          this.unidades = resultado.unidades ?? [];
+          this.buscaUnidade = '';
+          this.seletorAberto = this.platformOwner;
 
-    const unidade = this.unidades.at(0);
+          if (this.platformOwner) {
+            // Owner escolhe a unidade explicitamente; nao gera QR por engano.
+            return;
+          }
 
-    if (unidade) {
-      this.trocarUnidade(unidade.id);
-      return;
-    }
+          const primeira = this.unidades.at(0);
+          if (primeira) {
+            this.trocarUnidade(primeira.id);
+          } else {
+            this.erroUnidades = 'Seu usuario nao esta vinculado a nenhuma unidade.';
+          }
+        },
+        error: (error: HttpErrorResponse) => {
+          this.erroUnidades = mensagemDeErro(
+            error,
+            'Nao foi possivel carregar as unidades autorizadas.'
+          );
+          this.toastService.erro(this.erroUnidades);
+        }
+      });
+  }
 
-    this.toastService.erro(
-      'Seu usuario nao esta vinculado a nenhuma unidade.'
+  /** Filtro rapido por nome ou tipo, ignorando acentos. */
+  get unidadesFiltradas(): UnidadeRecepcao[] {
+    const normalizar = (valor: string) => valor.normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLocaleLowerCase('pt-BR');
+    const busca = normalizar(this.buscaUnidade.trim());
+    if (!busca) return this.unidades;
+    return this.unidades.filter(unidade =>
+      normalizar(`${unidade.tipo} ${unidade.nome}`).includes(busca)
     );
   }
 
-  /** Mais de uma unidade: mostra o seletor. */
+  /** Mais de uma unidade: mostra a opcao de trocar. */
   get temMaisDeUmaUnidade(): boolean {
     return this.unidades.length > 1;
   }
@@ -153,6 +189,7 @@ export class FrequenciaRecepcao implements OnInit, OnDestroy {
    * unidade tem o seu proprio codigo.
    */
   trocarUnidade(unidadeId: string): void {
+    if (this.gerando || this.revogando) return;
     const unidade = this.unidades.find((u) => u.id === unidadeId);
 
     if (!unidade) {
@@ -167,6 +204,7 @@ export class FrequenciaRecepcao implements OnInit, OnDestroy {
 
     this.token = null;
     this.presencas = [];
+    this.buscaUnidade = '';
     this.seletorAberto = false;
 
     this.cdr.detectChanges();
@@ -186,10 +224,13 @@ export class FrequenciaRecepcao implements OnInit, OnDestroy {
       return;
     }
 
+    const unidadeConsultada = this.unidadeId;
     this.frequenciaService
-      .tokenDoDia(this.unidadeId, this.dataHoje)
+      .tokenDoDia(unidadeConsultada, this.dataHoje)
       .subscribe({
         next: (token) => {
+          // Uma resposta atrasada da unidade anterior nunca pode trocar o QR.
+          if (this.unidadeId !== unidadeConsultada) return;
           if (!token) {
             this.cdr.detectChanges();
             return;
@@ -305,10 +346,11 @@ export class FrequenciaRecepcao implements OnInit, OnDestroy {
       return;
     }
 
+    const tokenConsultado = this.token.token;
     this.carregandoPresencas = true;
 
     this.frequenciaService
-      .listarPresencas(this.token.token)
+      .listarPresencas(tokenConsultado)
       .pipe(
         finalize(() => {
           this.carregandoPresencas = false;
@@ -317,6 +359,7 @@ export class FrequenciaRecepcao implements OnInit, OnDestroy {
       )
       .subscribe({
         next: (presencas) => {
+          if (this.token?.token !== tokenConsultado) return;
           this.presencas = presencas;
         },
         error: () => {

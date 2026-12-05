@@ -9,12 +9,35 @@ import {
   TokenReuniao
 } from '../models/frequencia.model';
 
+/** Opcoes de unidades autorizadas para a recepcao. */
+export interface UnidadeRecepcao {
+  id: string;
+  nome: string;
+  tipo: string;
+}
+
+export interface UnidadesRecepcaoResponse {
+  platformOwner: boolean;
+  unidades: UnidadeRecepcao[];
+}
+
 @Injectable({
   providedIn: 'root'
 })
 export class FrequenciaService {
 
   constructor(private http: HttpClient) {}
+
+  /**
+   * O Backend confirma o PLATFORM_OWNER e devolve apenas as unidades
+   * autorizadas para o usuario autenticado. Nao confiar em perfil do browser.
+   */
+  unidadesDaRecepcao(): Observable<UnidadesRecepcaoResponse> {
+    return this.http.get<UnidadesRecepcaoResponse>(
+      `${environment.apiUrl}/frequencia/unidades-recepcao`,
+      { withCredentials: true }
+    );
+  }
 
   /**
    * Gera (ou reaproveita) o QR do dia para a unidade.

@@ -29,6 +29,13 @@ export class SolicitacaoService {
     }).pipe(
       map(({ oficiais, estrutura }) => {
         const idsOficiais = new Set(oficiais.map(s => String(s.unidadeId)));
+        // Cadastros anteriores: buscar tipo real do conselho superior na estrutura.
+        const tiposPorUnidadeId = new Map(
+          estrutura.map(u => [String(u.id), u.tipo] as const)
+        );
+        const estadosPorUnidadeId = new Map(
+          estrutura.map(u => [String(u.id), u.estadoRegiao] as const)
+        );
         const antigos: SolicitacaoUnidade[] = estrutura
           .filter(u => !idsOficiais.has(String(u.id)))
           .map(u => ({
@@ -39,6 +46,12 @@ export class SolicitacaoService {
             unidadeCidade: u.cidade,
             unidadeEstado: u.estadoRegiao,
             unidadeSuperior: u.unidadeSuperiorNome,
+            unidadeSuperiorTipo: u.unidadeSuperiorId
+              ? (tiposPorUnidadeId.get(String(u.unidadeSuperiorId)) ?? null)
+              : null,
+            unidadeSuperiorEstado: u.unidadeSuperiorId
+              ? (estadosPorUnidadeId.get(String(u.unidadeSuperiorId)) ?? null)
+              : null,
             status: (u.statusAprovacao || 'SEM_STATUS') as SolicitacaoUnidade['status'],
             justificativa: null,
             solicitadoEm: '',
@@ -101,6 +114,12 @@ export class SolicitacaoService {
           unidadeCidade: unidade?.cidade ?? null,
           unidadeEstado: unidade?.estadoRegiao ?? null,
           unidadeSuperior: unidade?.unidadeSuperiorNome ?? null,
+          unidadeSuperiorTipo: unidade?.unidadeSuperiorId
+            ? (estrutura.find(u => String(u.id) === String(unidade.unidadeSuperiorId))?.tipo ?? null)
+            : null,
+          unidadeSuperiorEstado: unidade?.unidadeSuperiorId
+            ? (estrutura.find(u => String(u.id) === String(unidade.unidadeSuperiorId))?.estadoRegiao ?? null)
+            : null,
           dataFundacao: dados.dataConstituicao,
           dataElevacao: (dados as UnidadeDetalhe & {dataElevacao?:string|null}).dataElevacao ?? null,
           codigoPostal: dados.codigoPostal,

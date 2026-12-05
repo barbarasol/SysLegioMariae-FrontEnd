@@ -672,3 +672,90 @@ $legio-danger-bg: #f8d7da;
     min-width: 100%;
   }
 }
+
+
+/* Seletor de unidades para PLATFORM_OWNER: busca, acessibilidade e responsividade. */
+.owner-unidade-card {
+  margin: 0 0 22px;
+  padding: 20px;
+  border: 1px solid $legio-border;
+  border-radius: 12px;
+  background: $legio-white;
+}
+.owner-unidade-cabecalho {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+
+  strong { color: $legio-red-800; font-size: 15px; }
+  strong i { margin-right: 6px; }
+  p {
+    margin: 6px 0 0;
+    color: $legio-text-muted;
+    font-size: 13px;
+    line-height: 1.5;
+    max-width: 780px;
+  }
+}
+.owner-seletor-conteudo {
+  margin-top: 18px;
+  border-top: 1px solid $legio-border;
+  padding-top: 18px;
+
+  label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: $legio-text;
+    margin-bottom: 7px;
+  }
+  input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid $legio-border;
+    border-radius: 8px;
+    background: $legio-white;
+    color: $legio-text;
+    font-size: 14px;
+  }
+  input:focus { outline: 2px solid $legio-red-600; outline-offset: 1px; }
+}
+.owner-total {
+  display: block;
+  padding: 8px 0;
+  color: $legio-text-muted;
+  font-size: 12px;
+}
+.owner-unidades-lista {
+  max-height: 270px;
+  overflow-y: auto;
+  border: 1px solid $legio-border;
+  border-radius: 8px;
+}
+.owner-unidade-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  border-bottom: 1px solid $legio-border;
+  text-align: left;
+  background: $legio-white;
+  cursor: pointer;
+  color: $legio-text;
+
+  &:last-child { border-bottom: 0; }
+  &:hover:not(:disabled), &.ativo { background: $legio-rose-100; }
+  &:disabled { cursor: not-allowed; opacity: .6; }
+  strong { display: block; font-size: 13px; }
+  small { display: block; margin-top: 3px; color: $legio-text-muted; }
+  > i { color: $legio-red-700; }
+}
+.owner-sem-resultados { padding: 13px; color: $legio-text-muted; font-size: 13px; }
+@media (max-width: 700px) {
+  .owner-unidade-card { padding: 15px; }
+  .owner-unidade-cabecalho .btn-trocar-unidade { width: 100%; justify-content: center; }
+}

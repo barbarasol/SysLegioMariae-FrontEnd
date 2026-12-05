@@ -12,6 +12,73 @@
     </div>
   </div>
 
+  @if (carregandoUnidades) {
+    <div class="aviso-card" role="status">
+      <i class="bi bi-hourglass-split"></i>
+      <div><strong>Carregando unidades...</strong></div>
+    </div>
+  }
+
+  @if (platformOwner) {
+    <section class="owner-unidade-card" aria-label="Selecionar unidade da chamada">
+      <div class="owner-unidade-cabecalho">
+        <div>
+          <strong><i class="bi bi-shield-check"></i> Seleção de unidade — PLATFORM_OWNER</strong>
+          <p>
+            Selecione uma unidade ativa para testar a chamada. O QR Code é real:
+            as respostas serão registradas na unidade selecionada.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn-trocar-unidade"
+          [disabled]="gerando || revogando"
+          [attr.aria-expanded]="seletorAberto"
+          (click)="seletorAberto = !seletorAberto"
+        >
+          <i class="bi bi-buildings"></i>
+          {{ unidadeId ? 'Trocar unidade' : 'Selecionar unidade' }}
+        </button>
+      </div>
+
+      @if (seletorAberto) {
+        <div class="owner-seletor-conteudo">
+          <label for="buscaUnidadeFrequencia">Pesquisar unidade por nome ou tipo</label>
+          <input
+            id="buscaUnidadeFrequencia"
+            type="search"
+            class="form-control"
+            placeholder="Digite o nome ou tipo da unidade"
+            autocomplete="off"
+            [value]="buscaUnidade"
+            (input)="buscaUnidade = $any($event.target).value"
+          />
+          <span class="owner-total">{{ unidadesFiltradas.length }} unidade(s) encontrada(s)</span>
+          <div class="owner-unidades-lista">
+            @for (u of unidadesFiltradas; track u.id) {
+              <button
+                type="button"
+                class="owner-unidade-item"
+                [class.ativo]="u.id === unidadeId"
+                [disabled]="gerando || revogando"
+                (click)="trocarUnidade(u.id)"
+              >
+                <span><strong>{{ u.nome }}</strong><small>{{ u.tipo }}</small></span>
+                @if (u.id === unidadeId) {
+                  <i class="bi bi-check-circle-fill" aria-label="Selecionada"></i>
+                } @else {
+                  <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                }
+              </button>
+            } @empty {
+              <p class="owner-sem-resultados">Nenhuma unidade encontrada.</p>
+            }
+          </div>
+        </div>
+      }
+    </section>
+  }
+
   @if (unidadeId) {
     <div class="unidade-barra">
       <i class="bi bi-building"></i>
@@ -30,12 +97,13 @@
         }
       </div>
 
-      @if (temMaisDeUmaUnidade) {
+      @if (temMaisDeUmaUnidade && !platformOwner) {
         <div class="seletor-area">
           <button
             type="button"
             class="btn-trocar-unidade"
             (click)="seletorAberto = !seletorAberto"
+            [disabled]="gerando || revogando"
           >
             <i class="bi bi-arrow-left-right"></i>
             Trocar
@@ -65,14 +133,13 @@
     </div>
   }
 
-  @if (!unidadeId) {
+  @if (!unidadeId && !carregandoUnidades && !platformOwner) {
     <div class="aviso-card">
       <i class="bi bi-exclamation-triangle"></i>
       <div>
         <strong>Sem unidade vinculada</strong>
         <span>
-          Seu usu&aacute;rio n&atilde;o est&aacute; ligado a nenhuma unidade, ent&atilde;o n&atilde;o
-          h&aacute; como abrir uma chamada.
+          {{ erroUnidades || 'Seu usuário não está ligado a nenhuma unidade, então não há como abrir uma chamada.' }}
         </span>
       </div>
     </div>

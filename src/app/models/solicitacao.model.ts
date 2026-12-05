@@ -18,6 +18,10 @@ export interface SolicitacaoUnidade {
   unidadeCidade: string | null;
   unidadeEstado: string | null;
   unidadeSuperior: string | null;
+  /** Código hierárquico da unidade superior: CONCILIUM/SENATUS/REGIA/COMITIUM/CURIA. */
+  unidadeSuperiorTipo?: string | null;
+  /** Estado/UF da sede da unidade superior, obtido no cadastro hierárquico. */
+  unidadeSuperiorEstado?: string | null;
   solicitanteNome: string | null;
   solicitanteEmail: string | null;
 }
