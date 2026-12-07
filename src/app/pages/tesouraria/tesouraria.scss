@@ -1,377 +1,76 @@
-/* =========================================
-   PALETA DE CORES - SYS LEGIO MARIAE
-========================================= */
+.tesouraria{padding:24px;max-width:1500px;margin:auto;color:var(--text-color,#223044)}.cabecalho{margin-bottom:20px}h1{font-size:1.65rem;margin:0 0 6px}h2{font-size:1.12rem;margin:0 0 14px}h3{font-size:1rem}.cabecalho p{color:#64748b;margin:0}.cartao,.filtros{background:var(--card-bg,#fff);border:1px solid #dbe3ee;border-radius:12px;padding:18px;margin-bottom:16px}.filtros,.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:13px;align-items:end}.filtro-acoes,.acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.campos{margin:15px 0}.largo{grid-column:1/-1}label{display:flex;flex-direction:column;gap:6px;font-size:.87rem;font-weight:600}input,select{width:100%;padding:10px 11px;border:1px solid #a8b8cd;border-radius:7px;background:var(--card-bg,#fff);color:inherit;box-sizing:border-box}button{border:0;border-radius:7px;background:#245c9b;color:white;padding:10px 13px;cursor:pointer}button.secundario{background:#e8eff7;color:#24435f}button:disabled{opacity:.6;cursor:not-allowed}.alerta{padding:11px;border-radius:8px;background:#eaf7eb;margin-bottom:12px}.erro{background:#fff0f0;color:#a32424}.tabela{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.87rem}th,td{border-bottom:1px solid #e2e8f0;text-align:left;padding:11px 8px;white-space:nowrap}td:nth-child(5){white-space:normal;min-width:150px}thead{background:#f3f6f9}.selecionada{background:#eef6ff}.receita{color:#0b7b40}.despesa{color:#ad2934}.linha-titulo{display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap}.formulario{background:#f8fafc;border:1px solid #d8e5f2;padding:16px;border-radius:10px;margin-bottom:17px}@media(max-width:700px){.tesouraria{padding:12px}.cartao,.filtros{padding:12px}}
 
-$legio-red-600: #a13b40;
-$legio-red-700: #8f2b2f;
-$legio-red-800: #7a2024;
+.fonte-acoes{display:flex;justify-content:flex-start;margin-top:2px}
+.cadastro-fonte{border:1px solid #c2d7ec;background:#fff;border-radius:9px;padding:15px}
+.cadastro-fonte p{color:#64748b;font-size:.87rem;margin:4px 0 12px}
+.cadastro-fonte .acoes{margin-top:12px}
+.lista-fontes{margin-top:15px;border-top:1px solid #e2e8f0;padding-top:10px}
+.fonte-lista-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #f1f5f9}
 
-$legio-white: #ffffff;
-$legio-rose-100: #fff3f3;
-$legio-rose-050: #fff8f8;
+.fornecedor-acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cadastro-fornecedor{border:1px solid #c2d7ec;background:#fff;border-radius:9px;padding:15px}
+.cadastro-fornecedor p{color:#64748b;font-size:.87rem;margin:4px 0 12px}
+.cadastro-fornecedor .acoes{margin-top:12px}
 
-$legio-border: #eadfe0;
-$legio-text: #343a40;
-$legio-text-muted: #6c757d;
+/* Lançamentos cancelados permanecem visíveis para conferência e auditoria. */
+.lancamento-cancelado { opacity: .58; }
+.situacao-cancelado { display:block; font-size:.72rem; font-weight:700; color:#9b3030; margin-top:4px; }
 
-$legio-success: #198754;
-$legio-success-bg: #e8f5ec;
-
-$legio-danger: #dc3545;
-$legio-danger-bg: #f8d7da;
-
-$legio-neutral-bg: #f1f3f5;
-$legio-warning: #b7791f;
-$legio-warning-bg: #fff8e3;
-
-
-/* =========================================
-   CONTAINER PRINCIPAL
-========================================= */
-
-.tesouraria {
-  min-height: 100vh;
-  width: 100%;
-  box-sizing: border-box;
-
-  background: $legio-rose-050;
-  padding: 40px;
-
-  color: $legio-text;
-}
-
-
-/* =========================================
-   CABEÇALHO
-========================================= */
-
-.cabecalho {
-  margin-bottom: 22px;
-
-  h1 {
-    margin: 0;
-    color: $legio-red-800;
-    font-size: 30px;
-    font-weight: 700;
-  }
-
-  p {
-    color: $legio-text-muted;
-    margin: 0;
-    font-size: 0.92rem;
-  }
-}
-
-h2 {
-  font-size: 1.12rem;
-  font-weight: 600;
-  color: $legio-red-800;
-  margin: 0 0 14px;
-}
-
-h3 {
-  font-size: 1rem;
-  font-weight: 600;
-  color: $legio-text;
-}
-
-
-/* =========================================
-   CARDS E FILTROS
-========================================= */
-
-.cartao,
-.filtros {
-  background: $legio-white;
-  border: 1px solid $legio-border;
-  border-radius: 12px;
-  padding: 20px;
-  margin-bottom: 18px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-}
-
-.filtros,
-.campos {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 14px;
-  align-items: end;
-}
-
-.campos {
-  margin: 15px 0;
-}
-
-.largo {
-  grid-column: 1 / -1;
-}
-
-
-/* =========================================
-   CAMPOS E LABELS
-========================================= */
-
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 0.87rem;
-  font-weight: 600;
-  color: $legio-text;
-}
-
-input,
-select {
-  width: 100%;
+/* Identificacao completa da unidade relacionada, sem truncar nome/municipio/RA/UF. */
+.unidade-relacionada-detalhes {
+  background: var(--card-bg, #fff);
+  border: 1px solid #c2d7ec;
+  border-radius: 8px;
   padding: 10px 12px;
-  border: 1px solid $legio-border;
-  border-radius: 7px;
-  background: $legio-white;
-  color: $legio-text;
-  box-sizing: border-box;
-  font-size: 0.9rem;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-
-  &:focus {
-    outline: none;
-    border-color: $legio-red-600;
-    box-shadow: 0 0 0 3px rgba(161, 59, 64, 0.12);
-  }
-
-  &::placeholder {
-    color: #adb5bd;
-  }
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  font-size: .87rem;
 }
 
-
-/* =========================================
-   BOTÕES
-========================================= */
-
-button {
-  border: 1px solid $legio-red-700;
-  border-radius: 7px;
-  background: $legio-red-700;
-  color: $legio-white;
-  padding: 10px 15px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease,
-    box-shadow 0.2s ease;
-
-  &:hover:not(:disabled) {
-    background: $legio-red-800;
-    border-color: $legio-red-800;
-  }
-
-  &:focus-visible {
-    outline: 3px solid rgba(161, 59, 64, 0.2);
-    outline-offset: 2px;
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  &.secundario {
-    background: $legio-rose-100;
-    border-color: $legio-border;
-    color: $legio-red-800;
-
-    &:hover:not(:disabled) {
-      background: $legio-rose-050;
-      border-color: $legio-red-600;
-    }
-  }
-}
-
-
-/* =========================================
-   AÇÕES
-========================================= */
-
-.filtro-acoes,
-.acoes,
-.fornecedor-acoes {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-
-/* =========================================
-   ALERTAS
-========================================= */
-
-.alerta {
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: $legio-success-bg;
-  color: $legio-success;
-  border: 1px solid rgba(25, 135, 84, 0.15);
-  margin-bottom: 14px;
-  font-size: 0.9rem;
-}
-
-.erro {
-  background: $legio-danger-bg;
-  color: $legio-danger;
-  border-color: rgba(220, 53, 69, 0.15);
-}
-
-
-/* =========================================
-   TABELAS
-========================================= */
-
-.tabela {
-  width: 100%;
-  overflow-x: auto;
-  border-radius: 8px;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.87rem;
-
-  th,
-  td {
-    border-bottom: 1px solid $legio-border;
-    text-align: left;
-    padding: 12px 10px;
-    white-space: nowrap;
-  }
-
-  th {
-    background: $legio-rose-050;
-    color: $legio-red-800;
-    font-weight: 600;
-  }
-
-  td {
-    color: $legio-text;
-  }
-
-  tbody tr {
-    transition: background-color 0.2s ease;
-
-    &:hover {
-      background: $legio-rose-050;
-    }
-  }
-
-  td:nth-child(5) {
-    white-space: normal;
-    min-width: 150px;
-  }
-}
-
-.selecionada {
-  background: $legio-rose-100 !important;
-}
-
-
-/* =========================================
-   RECEITAS E DESPESAS
-========================================= */
-
-.receita {
-  color: $legio-success;
-  font-weight: 600;
-}
-
-.despesa {
-  color: $legio-danger;
-  font-weight: 600;
-}
-
-
-/* =========================================
-   TÍTULOS DE SEÇÃO
-========================================= */
-
-.linha-titulo {
-  display: flex;
-  justify-content: space-between;
-  gap: 14px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-
-/* =========================================
-   FORMULÁRIOS
-========================================= */
-
-.formulario {
-  background: $legio-rose-050;
-  border: 1px solid $legio-border;
-  padding: 18px;
+/* Pesquisa por nome da unidade relacionada, com resultados completos e responsivos. */
+.pesquisa-unidade-relacionada {
+  min-width: 0;
+  background: var(--card-bg, #fff);
+  border: 1px solid #c2d7ec;
   border-radius: 10px;
-  margin-bottom: 18px;
+  padding: 14px;
 }
-
-
-/* =========================================
-   CADASTRO DE FONTES
-========================================= */
-
-.fonte-acoes {
+.pesquisa-unidade-campos {
   display: flex;
-  justify-content: flex-start;
-  margin-top: 2px;
+  gap: 9px;
+  align-items: stretch;
+  margin-top: 8px;
+}
+.pesquisa-unidade-campos input { flex: 1; min-width: 0; }
+.pesquisa-unidade-relacionada small { display: block; color: #64748b; margin-top: 7px; }
+.tabela-unidades-pesquisa { margin: 14px 0; border: 1px solid #dbe3ee; border-radius: 8px; }
+.tabela-unidades-pesquisa table { min-width: 720px; }
+.tabela-unidades-pesquisa th,
+.tabela-unidades-pesquisa td { white-space: normal; min-width: 110px; vertical-align: middle; }
+.tabela-unidades-pesquisa th:first-child,
+.tabela-unidades-pesquisa td:first-child { min-width: 185px; }
+.unidade-pesquisa-selecionada { background: #e8f3ff; }
+.pesquisa-unidade-relacionada .unidade-relacionada-detalhes { margin-top: 12px; }
+@media (max-width: 700px) {
+  .pesquisa-unidade-campos { flex-direction: column; }
+  .pesquisa-unidade-campos button { width: 100%; }
 }
 
-.cadastro-fonte,
-.cadastro-fornecedor {
-  border: 1px solid $legio-border;
-  background: $legio-white;
-  border-radius: 10px;
-  padding: 18px;
-
-  p {
-    color: $legio-text-muted;
-    font-size: 0.87rem;
-    margin: 4px 0 12px;
-  }
-
-  .acoes {
-    margin-top: 12px;
-  }
+/* Valor (R$): tipo text/inputmode decimal; não existem setas nem rolagem numérica. */
+.tesouraria input[name="valor"].valor-invalido {
+  border-color: #b42318;
+  box-shadow: 0 0 0 1px #b42318;
 }
-
-.lista-fontes {
-  margin-top: 15px;
-  border-top: 1px solid $legio-border;
-  padding-top: 12px;
+.tesouraria .aviso-valor-invalido {
+  color: #b42318;
+  font-size: .79rem;
+  font-weight: 600;
+  line-height: 1.4;
 }
-
-.fonte-lista-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 0;
-  border-bottom: 1px solid $legio-rose-100;
-}
-
-
-/* =========================================
-   RESPONSIVIDADE
-========================================= */
-
-@media (max-width: 800px) {
-  .tesouraria {
-    padding: 25px;
-  }
-}
-
-@media (max-width: 600px) {
-  .tesouraria {
-    padding: 20px;
-  }
+.tesouraria .orientacao-valor {
+  color: #64748b;
+  font-size: .78rem;
+  font-weight: 400;
+  line-height: 1.4;
 }

@@ -1,17 +1,10 @@
 import {CommonModule} from '@angular/common';
 import {ChangeDetectorRef,Component,OnInit,inject} from '@angular/core';
 import {FormsModule} from '@angular/forms';
-import {TesourariaService,CatalogosTesouraria,UnidadeTesouraria,ReuniaoTesouraria,LancamentoTesouraria,SaldoImplantacaoTesouraria,FonteTesouraria,FornecedorTesouraria,UnidadeRelacionadaTesouraria} from '../../services/tesouraria.service';
-import { Breadcrumb, ItemBreadcrumb } from '../../components/breadcrumb/breadcrumb';
+import {TesourariaService,CatalogosTesouraria,UnidadeTesouraria,ReuniaoTesouraria,LancamentoTesouraria,SaldoImplantacaoTesouraria,FonteTesouraria,FornecedorTesouraria} from '../../services/tesouraria.service';
 
 const hoje=()=>new Date().toLocaleDateString('en-CA');
-@Component({
-  selector:'app-tesouraria',
-  standalone:true,
-  imports:[CommonModule,FormsModule, Breadcrumb],
-  templateUrl:'./tesouraria.html',
-  styleUrl:'./tesouraria.scss'
-})
+@Component({selector:'app-tesouraria',standalone:true,imports:[CommonModule,FormsModule],templateUrl:'./tesouraria.html',styleUrl:'./tesouraria.scss'})
 export class Tesouraria implements OnInit {
   private api=inject(TesourariaService);
   private cd=inject(ChangeDetectorRef);
@@ -34,39 +27,18 @@ export class Tesouraria implements OnInit {
   dataReuniao=hoje(); observacaoReuniao='';
   conta={nome:'Caixa',tipo:'CAIXA',dataSaldoInicial:hoje(),saldoInicial:'0',bancoNome:'',agencia:'',contaNumero:''};
   form={dataLancamento:hoje(),tipo:'RECEITA',contaId:'',categoriaId:'',contraparteId:'',origem:'CADASTRADA',unidadeRelacionadaId:'',nomeExterno:'',valor:'',finalidade:'',formaPagamento:'DINHEIRO',observacao:''};
-  
-  itens: ItemBreadcrumb[] = [
-      { label: 'Início', routerLink: '/home', icone: 'bi-house' },
-      { label: 'Conselhos-Praesidia', routerLink: '/afiliacao', icone: 'bi-diagram-3' },
-      { label: 'Oficiais', routerLink: '/oficiais', icone: 'bi-people' }
-    ];
-
-  nomePesquisaUnidade = '';
-  resultadosPesquisaUnidade: UnidadeRelacionadaTesouraria[] = [];
-  unidadeRelacionadaEscolhida: UnidadeRelacionadaTesouraria | null = null;
-  pesquisandoUnidades = false;
-  pesquisaUnidadeRealizada = false;
-  erroPesquisaUnidade = '';
-  private controlePesquisaUnidade = 0;
-
   lancamentoEditandoId = '';
   contraparteEdicaoNome = '';
   get emEdicaoLancamento(): boolean { return !!this.lancamentoEditandoId; }
   editarLancamento(item: LancamentoTesouraria): void {
     if (!this.podeSalvarLancamento || this.salvando) return;
-    if (item.situacao !== 'CONFIRMADO') return;
-    if (!item.contaId || !item.categoriaId) {
-      this.erro = 'Não foi possível recuperar a conta e a categoria deste lançamento. Confira a atualização do Backend.';
-      this.cd.markForCheck();
-      return;
-    }
     this.lancamentoEditandoId = item.id;
     this.contraparteEdicaoNome = item.contraparte;
     this.form.dataLancamento = String(item.data).slice(0, 10);
     this.form.tipo = item.tipo;
     this.form.contaId = item.contaId;
     this.form.categoriaId = item.categoriaId;
-    this.form.valor = String(item.valor);
+    this.form.valor = String(item.valor).replace('.', ',');
     this.form.finalidade = item.finalidade;
     this.form.formaPagamento = item.formaPagamento ?? 'DINHEIRO';
     this.form.observacao = item.observacao ?? '';
@@ -82,7 +54,7 @@ export class Tesouraria implements OnInit {
     this.erro = '';
   }
   excluirLancamento(item: LancamentoTesouraria): void {
-    if (!this.podeSalvarLancamento || this.salvando || item.situacao !== 'CONFIRMADO') return;
+    if (!this.podeSalvarLancamento || this.salvando) return;
     const motivo = prompt(`Informe o motivo do cancelamento do lançamento ${item.id} (${this.moeda(item.valor)}):`);
     if (motivo === null) return;
     if (!motivo.trim()) { this.erro = 'Informe o motivo do cancelamento.'; this.cd.markForCheck(); return; }
@@ -118,117 +90,63 @@ export class Tesouraria implements OnInit {
   get podeLancar(){return ['LANCAMENTO','GESTOR'].includes(this.unidade?.perfil??'');}
   get gestor(){return this.unidade?.perfil==='GESTOR';}
   get reuniao(){return this.reunioes.find(r=>r.id===this.reuniaoId);}
-  get unidadeRelacionadaSelecionada(): string {
-    return this.unidadeRelacionadaEscolhida?.descricao ?? '';
-  }
   get categorias(){return this.catalogos.categorias.filter(x=>x.tipo===this.form.tipo);}
-
-  /** Descarta a pesquisa e invalida respostas HTTP atrasadas. */
-  private limparPesquisaUnidade(): void {
-    this.controlePesquisaUnidade++;
-    this.nomePesquisaUnidade = '';
-    this.resultadosPesquisaUnidade = [];
-    this.unidadeRelacionadaEscolhida = null;
-    this.pesquisandoUnidades = false;
-    this.pesquisaUnidadeRealizada = false;
-    this.erroPesquisaUnidade = '';
-    this.form.unidadeRelacionadaId = '';
-  }
-
-  aoDigitarNomeUnidade(): void {
-    this.controlePesquisaUnidade++;
-    this.form.unidadeRelacionadaId = '';
-    this.unidadeRelacionadaEscolhida = null;
-    this.resultadosPesquisaUnidade = [];
-    this.pesquisandoUnidades = false;
-    this.pesquisaUnidadeRealizada = false;
-    this.erroPesquisaUnidade = '';
-  }
-
-  aoTrocarOrigemLancamento(): void {
-    this.limparPesquisaUnidade();
-    this.cd.markForCheck();
-  }
-
-  pesquisarUnidadesRelacionadas(): void {
-    if (!this.podeSalvarLancamento || this.salvando || this.emEdicaoLancamento ||
-        this.form.origem !== 'UNIDADE') return;
-    const nome = this.nomePesquisaUnidade.trim();
-    if (nome.length < 2) {
-      this.erroPesquisaUnidade = 'Informe pelo menos 2 caracteres do nome da unidade.';
-      this.cd.markForCheck();
-      return;
-    }
-    const requisicao = ++this.controlePesquisaUnidade;
-    const unidadeId = this.unidadeId;
-    this.resultadosPesquisaUnidade = [];
-    this.pesquisaUnidadeRealizada = false;
-    this.pesquisandoUnidades = true;
-    this.erroPesquisaUnidade = '';
-    this.form.unidadeRelacionadaId = '';
-    this.unidadeRelacionadaEscolhida = null;
-    this.api.pesquisarUnidadesRelacionadas(unidadeId, nome).subscribe({
-      next: resultados => {
-        if (requisicao !== this.controlePesquisaUnidade ||
-            unidadeId !== this.unidadeId || this.form.origem !== 'UNIDADE') return;
-        this.resultadosPesquisaUnidade = resultados;
-        this.pesquisandoUnidades = false;
-        this.pesquisaUnidadeRealizada = true;
-        this.cd.markForCheck();
-      },
-      error: e => {
-        if (requisicao !== this.controlePesquisaUnidade || unidadeId !== this.unidadeId) return;
-        this.pesquisandoUnidades = false;
-        const erro = e as {error?:{message?:string};message?:string};
-        this.erroPesquisaUnidade = erro.error?.message || erro.message ||
-          'Não foi possível pesquisar as unidades.';
-        this.cd.markForCheck();
-      }
-    });
-  }
-
-  selecionarUnidadeRelacionada(item: UnidadeRelacionadaTesouraria): void {
-    if (!this.podeSalvarLancamento || this.emEdicaoLancamento || this.salvando) return;
-    if (!this.resultadosPesquisaUnidade.some(unidade => unidade.id === item.id)) return;
-    this.form.unidadeRelacionadaId = item.id;
-    this.unidadeRelacionadaEscolhida = item;
-    this.erroPesquisaUnidade = '';
-    this.erro = '';
-    this.cd.markForCheck();
-  }
-
-  formatarSubdivisaoUnidade(unidade: UnidadeRelacionadaTesouraria): string {
-    const nome = unidade.subdivisaoNome?.trim() ?? '';
-    const codigo = unidade.subdivisaoCodigo?.trim() ?? '';
-    const df = unidade.ufSigla?.toUpperCase() === 'DF';
-    if (!nome) return df ? 'RA não informada' : 'Subdivisão não informada';
-    if (df) {
-      if (/^RA(?:[-\s]|$)/i.test(nome)) return nome;
-      const prefixo = codigo
-        ? (/^RA(?:[-\s]|$)/i.test(codigo) ? codigo : `RA-${codigo}`)
-        : 'RA';
-      return `${prefixo} ${nome}`;
-    }
-    return codigo && !nome.toUpperCase().startsWith(codigo.toUpperCase())
-      ? `${codigo} ${nome}` : nome;
-  }
-
-  /** Último valor sugerido automaticamente; preserva descrições personalizadas. */
+  /** Último preenchimento automático, para preservar o que foi editado manualmente. */
   private finalidadeAutomaticaAnterior = '';
 
-  aoTrocarCategoria(): void {
+  /**
+   * A fonte já cadastrada tem prioridade sobre a categoria na sugestão da
+   * finalidade. Para as outras origens, mantém o comportamento anterior.
+   */
+  private sugestaoFinalidade(): string {
+    if (!this.emEdicaoLancamento && this.form.origem === 'CADASTRADA' && this.form.contraparteId) {
+      const fonte = this.catalogos.contrapartes.find(item => item.id === this.form.contraparteId);
+      if (fonte?.nome?.trim()) return fonte.nome.trim();
+    }
     const categoria = this.categorias.find(item => item.id === this.form.categoriaId);
+    return categoria?.nome?.trim() ?? '';
+  }
+
+  private atualizarFinalidadeAutomatica(forcar = false): void {
     const finalidadeAtual = this.form.finalidade.trim();
-    if (!finalidadeAtual || finalidadeAtual === this.finalidadeAutomaticaAnterior) {
-      const sugestao = categoria?.nome?.trim() ?? '';
+    if (forcar || !finalidadeAtual || finalidadeAtual === this.finalidadeAutomaticaAnterior) {
+      const sugestao = this.sugestaoFinalidade();
       this.form.finalidade = sugestao;
       this.finalidadeAutomaticaAnterior = sugestao;
     }
   }
 
+  aoTrocarCategoria(): void {
+    this.atualizarFinalidadeAutomatica();
+  }
+
+  /** Copia o nome da fonte selecionada para Finalidade, sem impedir edição posterior. */
+  aoTrocarFonteCadastrada(): void {
+    this.atualizarFinalidadeAutomatica(true);
+  }
+
+  aoTrocarOrigem(): void {
+    this.atualizarFinalidadeAutomatica();
+  }
+
   aoTrocarTipoLancamento(): void {
     this.form.categoriaId = '';
     this.aoTrocarCategoria();
+  }
+
+  /**
+   * Entrada monetária brasileira deliberadamente sem ponto de milhar:
+   * 1800,00 é válido; 1.800,00, 1.800 e valores zerados são recusados.
+   * O Backend recebe exclusivamente o decimal canônico 1800.00.
+   */
+  get valorLancamentoValido(): boolean {
+    const valor = String(this.form.valor ?? '').trim();
+    return /^\d{1,13}(?:,\d{1,2})?$/.test(valor) &&
+      Number(valor.replace(',', '.')) > 0;
+  }
+
+  get valorLancamentoNormalizado(): string {
+    return String(this.form.valor ?? '').trim().replace(',', '.');
   }
 
   get finalidadeLancamentoValida(): boolean {
@@ -243,14 +161,12 @@ export class Tesouraria implements OnInit {
     return !!this.reuniao && /^\d{4}-\d{2}-\d{2}$/.test(dia) &&
       dia <= this.dataMaximaLancamento;
   }
-
   selecionarReuniao(reuniaoId: string): void {
     if (this.reuniaoId !== reuniaoId) {
       this.reuniaoId = reuniaoId;
       this.mostrarLancamento = false;
       this.lancamentoEditandoId = '';
       this.contraparteEdicaoNome = '';
-      this.limparPesquisaUnidade();
       this.erro = '';
     }
     this.form.dataLancamento = this.dataMaximaLancamento;
@@ -261,7 +177,6 @@ export class Tesouraria implements OnInit {
     this.mostrarLancamento = !this.mostrarLancamento;
     this.lancamentoEditandoId = '';
     this.contraparteEdicaoNome = '';
-    this.limparPesquisaUnidade();
     if (this.mostrarLancamento) {
       this.form.dataLancamento = this.dataMaximaLancamento;
       this.erro = '';
@@ -270,7 +185,7 @@ export class Tesouraria implements OnInit {
   moeda(v:string|number|null|undefined){return (Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
   private falha(e:unknown){const er=e as {error?:{message?:string};message?:string};this.erro=er?.error?.message||er?.message||'Falha ao consultar dados da Tesouraria.';this.cd.markForCheck();}
   ngOnInit(){this.carregando=true;this.api.unidades().subscribe({next:ls=>{this.unidades=ls;this.carregando=false; if(ls.length){this.unidadeId=ls[0].id;this.trocarUnidade();}this.cd.markForCheck();},error:e=>{this.carregando=false;this.falha(e);}});}
-  trocarUnidade(){this.erro='';this.aviso='';this.reuniaoId='';this.reunioes=[];this.lancamentos=[];this.saldoImplantacao=null;this.mostrarSaldoImplantacao=false;this.erroSaldoImplantacao='';this.carregandoSaldoImplantacao=false;this.mostrarLancamento=false;this.lancamentoEditandoId='';this.contraparteEdicaoNome='';this.mostrarFonte=false;this.fonteEditandoId='';this.fonteNome='';this.fontes=[];this.fornecedores=[];this.fornecedorSelecionadoId='';this.mostrarFornecedor=false;this.fornecedorEditandoId='';this.erroFornecedor='';this.limparPesquisaUnidade();if(!this.unidadeId)return;
+  trocarUnidade(){this.erro='';this.aviso='';this.reuniaoId='';this.reunioes=[];this.lancamentos=[];this.saldoImplantacao=null;this.mostrarSaldoImplantacao=false;this.erroSaldoImplantacao='';this.carregandoSaldoImplantacao=false;this.mostrarFonte=false;this.fonteEditandoId='';this.fonteNome='';this.fontes=[];this.fornecedores=[];this.fornecedorSelecionadoId='';this.mostrarFornecedor=false;this.fornecedorEditandoId='';this.erroFornecedor='';if(!this.unidadeId)return;
     this.carregarFontes();
     this.carregarFornecedores();
     this.carregarSaldoImplantacao();
@@ -312,7 +227,7 @@ export class Tesouraria implements OnInit {
         this.mostrarFonte=false;this.fonteEditandoId='';this.fonteNome='';
         this.form.origem='CADASTRADA';this.form.contraparteId=fonte.contraparteId;
         this.aviso='Fonte pagadora/recebedora salva com sucesso.';
-        this.api.catalogos(unidadeId).subscribe({next:c=>{if(unidadeId===this.unidadeId){this.catalogos=c;this.cd.markForCheck();}},error:e=>this.falha(e)});
+        this.api.catalogos(unidadeId).subscribe({next:c=>{if(unidadeId===this.unidadeId){this.catalogos=c;this.aoTrocarFonteCadastrada();this.cd.markForCheck();}},error:e=>this.falha(e)});
         this.carregarFontes();this.cd.markForCheck();
       },
       error:e=>{
@@ -445,10 +360,8 @@ export class Tesouraria implements OnInit {
       this.cd.markForCheck();
       return;
     }
-    if (!this.emEdicaoLancamento && this.form.origem === 'UNIDADE' &&
-        (!this.form.unidadeRelacionadaId ||
-         this.unidadeRelacionadaEscolhida?.id !== this.form.unidadeRelacionadaId)) {
-      this.erro = 'Pesquise e selecione uma unidade relacionada antes de salvar.';
+    if (!this.valorLancamentoValido) {
+      this.erro = 'Valor inválido. Informe somente números e, se necessário, vírgula para centavos. Exemplo: 1800,00 (sem ponto de milhar).';
       this.cd.markForCheck();
       return;
     }
@@ -463,11 +376,6 @@ export class Tesouraria implements OnInit {
       this.cd.markForCheck();
       return;
     }
-    if (!this.form.contaId || !this.form.categoriaId) {
-      this.erro = 'Selecione a conta e a categoria do lançamento.';
-      this.cd.markForCheck();
-      return;
-    }
     this.salvando=true;this.erro='';
     if (this.emEdicaoLancamento) {
       const payload = {
@@ -477,7 +385,7 @@ export class Tesouraria implements OnInit {
         tipo: this.form.tipo,
         contaId: this.form.contaId,
         categoriaId: this.form.categoriaId,
-        valor: this.form.valor,
+        valor: this.valorLancamentoNormalizado,
         finalidade: this.form.finalidade.trim(),
         formaPagamento: this.form.formaPagamento,
         observacao: this.form.observacao
@@ -494,11 +402,11 @@ export class Tesouraria implements OnInit {
       });
       return;
     }
-    const b:Record<string,unknown>={...this.form,finalidade:this.form.finalidade.trim(),unidadeId:this.unidadeId,reuniaoId:this.reuniaoId,
+    const b:Record<string,unknown>={...this.form,valor:this.valorLancamentoNormalizado,finalidade:this.form.finalidade.trim(),unidadeId:this.unidadeId,reuniaoId:this.reuniaoId,
       contraparteId:this.form.origem==='CADASTRADA'?this.form.contraparteId:this.form.origem==='FORNECEDOR'?this.fornecedores.find(f=>f.id===this.fornecedorSelecionadoId)?.contraparteId??null:null,
       unidadeRelacionadaId:this.form.origem==='UNIDADE'?this.form.unidadeRelacionadaId:null,
       nomeExterno:this.form.origem==='EXTERNA'?this.form.nomeExterno:null};
-    this.api.criarLancamento(b).subscribe({next:()=>{this.salvando=false;this.mostrarLancamento=false;this.form.valor='';this.form.finalidade='';this.limparPesquisaUnidade();this.finalidadeAutomaticaAnterior='';this.aoTrocarCategoria();this.carregarReunioes();},error:e=>{this.salvando=false;this.falha(e);}});
+    this.api.criarLancamento(b).subscribe({next:()=>{this.salvando=false;this.mostrarLancamento=false;this.form.valor='';this.form.finalidade='';this.finalidadeAutomaticaAnterior='';this.aoTrocarCategoria();this.carregarReunioes();},error:e=>{this.salvando=false;this.falha(e);}});
   }
   fechar(){if(!this.gestor||this.reuniao?.status!=='ABERTA')return;
     if(!confirm('Fechar esta reunião? Depois do fechamento, os lançamentos não poderão ser alterados.'))return;
