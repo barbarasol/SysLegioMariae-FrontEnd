@@ -21,6 +21,28 @@ export interface UnidadesRecepcaoResponse {
   unidades: UnidadeRecepcao[];
 }
 
+/** Presenca historica individual para uma data e unidade. */
+export type ChamadaHistorica = 'C' | 'J' | 'V' | 'F';
+export interface FrequenciaMembroHistorico {
+  membroId: string;
+  nome: string;
+  nomePreferido: string | null;
+  vinculoAtivo: boolean;
+  registroId: string | null;
+  chamada: ChamadaHistorica | null;
+  observacao: string | null;
+}
+export interface FrequenciaHistoricoResponse {
+  unidadeReuniaoId: string;
+  dataReuniao: string;
+  membros: FrequenciaMembroHistorico[];
+}
+export interface LancamentoFrequenciaHistorica {
+  membroId: string;
+  chamada: ChamadaHistorica;
+  observacao: string | null;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -35,6 +57,30 @@ export class FrequenciaService {
   unidadesDaRecepcao(): Observable<UnidadesRecepcaoResponse> {
     return this.http.get<UnidadesRecepcaoResponse>(
       `${environment.apiUrl}/frequencia/unidades-recepcao`,
+      { withCredentials: true }
+    );
+  }
+
+  /** Pesquisa frequencia retroativa sem depender de token/QR Code. */
+  consultarHistorico(
+    unidadeReuniaoId: string, dataReuniao: string
+  ): Observable<FrequenciaHistoricoResponse> {
+    return this.http.get<FrequenciaHistoricoResponse>(
+      `${environment.apiUrl}/frequencia/historico`, {
+        params: { unidadeReuniaoId, data: dataReuniao }, withCredentials: true
+      }
+    );
+  }
+
+  /** Grava em lote somente os membros alterados pelo operador autorizado. */
+  salvarHistorico(
+    unidadeReuniaoId: string,
+    dataReuniao: string,
+    lancamentos: LancamentoFrequenciaHistorica[]
+  ): Observable<{ salvos: number }> {
+    return this.http.post<{ salvos: number }>(
+      `${environment.apiUrl}/frequencia/historico`,
+      { unidadeReuniaoId, dataReuniao, lancamentos },
       { withCredentials: true }
     );
   }

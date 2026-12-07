@@ -10,7 +10,10 @@ import {
   PresencaRegistrada,
   TokenReuniao
 } from '../../../models/frequencia.model';
-import { FrequenciaService, UnidadeRecepcao } from '../../../services/frequencia.service';
+import {
+  FrequenciaService, UnidadeRecepcao, FrequenciaMembroHistorico,
+  ChamadaHistorica, LancamentoFrequenciaHistorica
+} from '../../../services/frequencia.service';
 import { ToastService } from '../../../services/toast.service';
 import { mensagemDeErro } from '../../../services/usuario.service';
 import { QRCodeComponent } from 'angularx-qrcode';
@@ -19,6 +22,11 @@ import {
   ItemBreadcrumb
 } from '../../../components/breadcrumb/breadcrumb';
 import { DatePipe } from '@angular/common';
+
+interface FrequenciaMembroEdicao extends FrequenciaMembroHistorico {
+  chamadaEdicao: ChamadaHistorica | '';
+  observacaoEdicao: string;
+}
 
 @Component({
   selector: 'app-frequencia-recepcao',
@@ -41,15 +49,185 @@ export class FrequenciaRecepcao implements OnInit, OnDestroy {
   buscaUnidade = '';
   seletorAberto = false;
 
-  /** Hoje pelo fuso local do navegador (sem desvio de dia por UTC). */
-  readonly dataHoje = (() => {
-    const hoje = new Date();
-    return [
-      hoje.getFullYear(),
-      String(hoje.getMonth() + 1).padStart(2, '0'),
-      String(hoje.getDate()).padStart(2, '0')
-    ].join('-');
-  })();
+  /**
+   * Data da reuniao escolhida explicitamente apos selecionar a unidade.
+   * Nao atribuir hoje automaticamente: o operador deve conferir a data.
+   */
+  dataReuniao = '';
+
+  /** Presencas manuais: so aparecem quando a reuniao e anterior a hoje. */
+  historicoMembros: FrequenciaMembroEdicao[] = [];
+  consultandoHistorico = false;
+  salvandoHistorico = false;
+  erroHistorico = '';
+  private versaoHistorico = 0;
+
+  /** Dia corrente em Brasilia, independente do fuso configurado no navegador. */
+  get dataHoje(): string {
+    const partes = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Sao_Paulo',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    }).formatToParts(new Date());
+    const campo = (tipo: string): string => partes.find(p => p.type === tipo)?.value ?? '';
+    return `${campo('year')}-${campo('month')}-${campo('day')}`;
+  }
+
+  /** Datas civis validas, nunca futuras; evita 31/02 e datas inventadas. */
+  get dataReuniaoSelecionavel(): boolean {
+    if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(this.dataReuniao)) return false;
+    const data = new Date(`${this.dataReuniao}T12:00:00Z`);
+    return !Number.isNaN(data.getTime()) &&
+      data.toISOString().slice(0, 10) === this.dataReuniao &&
+      this.dataReuniao <= this.dataHoje;
+  }
+
+  get dataReuniaoEhPassada(): boolean {
+    return this.dataReuniaoSelecionavel && this.dataReuniao < this.dataHoje;
+  }
+
+  /** O QR continua reservado ao proprio dia da reuniao. */
+  get dataReuniaoValida(): boolean {
+    return this.dataReuniaoSelecionavel && this.dataReuniao === this.dataHoje;
+  }
+
+  get mensagemDataReuniao(): string {
+    if (!this.dataReuniao) return 'Informe a data da reuniao para continuar.';
+    if (!this.dataReuniaoSelecionavel) {
+      return 'Selecione uma data valida, igual ou anterior a hoje.';
+    }
+    if (this.dataReuniaoEhPassada) {
+      return 'Reuniao anterior: a frequencia sera lancada manualmente, sem QR Code.';
+    }
+    return 'Reuniao de hoje: voce pode gerar o QR Code da chamada.';
+  }
+
+  get historicoAlterados(): FrequenciaMembroEdicao[] {
+    return this.historicoMembros.filter(m =>
+      m.chamadaEdicao !== (m.chamada ?? '') ||
+      m.observacaoEdicao.trim() !== (m.observacao ?? '').trim()
+    );
+  }
+
+  get totalHistoricoMarcados(): number {
+    return this.historicoMembros.filter(m => !!m.chamadaEdicao).length;
+  }
+
+  atualizarChamadaHistorica(membro: FrequenciaMembroEdicao, chamada: string): void {
+    if (this.salvandoHistorico) return;
+    if (chamada === '' || ['C', 'J', 'V', 'F'].includes(chamada)) {
+      membro.chamadaEdicao = chamada as ChamadaHistorica | '';
+    }
+  }
+
+  atualizarObservacaoHistorica(membro: FrequenciaMembroEdicao, texto: string): void {
+    if (this.salvandoHistorico) return;
+    membro.observacaoEdicao = texto.slice(0, 500);
+  }
+
+  /** Descarta respostas anteriores ao trocar unidade ou data. */
+  private limparHistorico(): void {
+    this.versaoHistorico += 1;
+    this.historicoMembros = [];
+    this.erroHistorico = '';
+    this.consultandoHistorico = false;
+  }
+
+  consultarHistorico(): void {
+    if (!this.unidadeId || !this.dataReuniaoEhPassada) return;
+    const unidade = this.unidadeId;
+    const data = this.dataReuniao;
+    const versao = ++this.versaoHistorico;
+    this.consultandoHistorico = true;
+    this.erroHistorico = '';
+    this.frequenciaService.consultarHistorico(unidade, data)
+      .pipe(finalize(() => {
+        if (this.versaoHistorico === versao) {
+          this.consultandoHistorico = false;
+          this.cdr.detectChanges();
+        }
+      }))
+      .subscribe({
+        next: resultado => {
+          if (versao !== this.versaoHistorico ||
+              this.unidadeId !== unidade || this.dataReuniao !== data) return;
+          this.historicoMembros = resultado.membros.map(membro => ({
+            ...membro,
+            chamadaEdicao: membro.chamada ?? '',
+            observacaoEdicao: membro.observacao ?? ''
+          }));
+          this.cdr.detectChanges();
+        },
+        error: (error: HttpErrorResponse) => {
+          if (versao !== this.versaoHistorico) return;
+          this.erroHistorico = mensagemDeErro(
+            error, 'Nao foi possivel carregar a frequencia anterior.'
+          );
+          this.cdr.detectChanges();
+        }
+      });
+  }
+
+  salvarFrequenciaAnterior(): void {
+    if (!this.unidadeId || !this.dataReuniaoEhPassada ||
+        this.salvandoHistorico || this.consultandoHistorico) return;
+    const alterados = this.historicoAlterados;
+    if (!alterados.length) {
+      this.toastService.erro('Nao ha alteracoes para salvar.');
+      return;
+    }
+    if (alterados.some(m => !m.chamadaEdicao)) {
+      this.toastService.erro('Selecione uma situacao antes de salvar. Nao e permitido apagar uma frequencia ja registrada.');
+      return;
+    }
+    const unidade = this.unidadeId;
+    const data = this.dataReuniao;
+    const lancamentos: LancamentoFrequenciaHistorica[] = alterados.map(m => ({
+      membroId: m.membroId,
+      chamada: m.chamadaEdicao as ChamadaHistorica,
+      observacao: m.observacaoEdicao.trim() || null
+    }));
+    this.salvandoHistorico = true;
+    this.frequenciaService.salvarHistorico(unidade, data, lancamentos)
+      .pipe(finalize(() => {
+        this.salvandoHistorico = false;
+        this.cdr.detectChanges();
+      }))
+      .subscribe({
+        next: ({ salvos }) => {
+          this.toastService.sucesso(`${salvos} frequencia(s) salva(s) na reuniao selecionada.`);
+          this.consultarHistorico();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.toastService.erro(mensagemDeErro(
+            error, 'Nao foi possivel salvar a frequencia anterior.'
+          ));
+        }
+      });
+  }
+
+  /**
+   * Alterar a data nunca preserva QR e presencas de outra reuniao.
+   * Se ja houver QR valido para a data, ele sera recuperado da API.
+   */
+  selecionarDataReuniao(data: string): void {
+    if (this.gerando || this.revogando || this.salvandoHistorico) return;
+
+    this.pararAtualizacao();
+    this.limparHistorico();
+    this.dataReuniao = data;
+    this.token = null;
+    this.presencas = [];
+    this.carregandoPresencas = false;
+    this.cdr.detectChanges();
+
+    if (this.unidadeId && this.dataReuniaoValida) {
+      this.buscarQrDoDia();
+    } else if (this.unidadeId && this.dataReuniaoEhPassada) {
+      this.consultarHistorico();
+    }
+  }
 
   token: TokenReuniao | null = null;
 
@@ -189,7 +367,7 @@ export class FrequenciaRecepcao implements OnInit, OnDestroy {
    * unidade tem o seu proprio codigo.
    */
   trocarUnidade(unidadeId: string): void {
-    if (this.gerando || this.revogando) return;
+    if (this.gerando || this.revogando || this.salvandoHistorico) return;
     const unidade = this.unidades.find((u) => u.id === unidadeId);
 
     if (!unidade) {
@@ -197,6 +375,7 @@ export class FrequenciaRecepcao implements OnInit, OnDestroy {
     }
 
     this.pararAtualizacao();
+    this.limparHistorico();
 
     this.unidadeId = unidade.id;
     this.unidadeNome = unidade.nome;
@@ -204,12 +383,13 @@ export class FrequenciaRecepcao implements OnInit, OnDestroy {
 
     this.token = null;
     this.presencas = [];
+    this.dataReuniao = '';
     this.buscaUnidade = '';
     this.seletorAberto = false;
 
     this.cdr.detectChanges();
 
-    this.buscarQrDoDia();
+    // A escolha da data e obrigatoria. Nenhuma consulta antes de informa-la.
   }
 
   /**
@@ -220,17 +400,19 @@ export class FrequenciaRecepcao implements OnInit, OnDestroy {
    * sem que o QR mude.
    */
   buscarQrDoDia(): void {
-    if (!this.unidadeId) {
+    if (!this.unidadeId || !this.dataReuniaoValida) {
       return;
     }
 
     const unidadeConsultada = this.unidadeId;
+    const dataConsultada = this.dataReuniao;
     this.frequenciaService
-      .tokenDoDia(unidadeConsultada, this.dataHoje)
+      .tokenDoDia(unidadeConsultada, dataConsultada)
       .subscribe({
         next: (token) => {
           // Uma resposta atrasada da unidade anterior nunca pode trocar o QR.
-          if (this.unidadeId !== unidadeConsultada) return;
+          if (this.unidadeId !== unidadeConsultada ||
+              this.dataReuniao !== dataConsultada) return;
           if (!token) {
             this.cdr.detectChanges();
             return;
@@ -253,7 +435,7 @@ export class FrequenciaRecepcao implements OnInit, OnDestroy {
    * Util quando o codigo ja circulou e precisa ser invalidado.
    */
   reemitirQr(): void {
-    if (!this.unidadeId || this.gerando) {
+    if (!this.unidadeId || this.gerando || !this.dataReuniaoValida) {
       return;
     }
 
@@ -269,7 +451,7 @@ export class FrequenciaRecepcao implements OnInit, OnDestroy {
     this.gerando = true;
 
     this.frequenciaService
-      .reemitirToken(this.unidadeId, this.dataHoje)
+      .reemitirToken(this.unidadeId, this.dataReuniao)
       .pipe(
         finalize(() => {
           this.gerando = false;
@@ -300,14 +482,17 @@ export class FrequenciaRecepcao implements OnInit, OnDestroy {
   }
 
   gerarQr(): void {
-    if (!this.unidadeId || this.gerando) {
+    if (!this.unidadeId || this.gerando) return;
+
+    if (!this.dataReuniaoValida) {
+      this.toastService.erro(this.mensagemDataReuniao);
       return;
     }
 
     this.gerando = true;
 
     this.frequenciaService
-      .gerarToken(this.unidadeId, this.dataHoje)
+      .gerarToken(this.unidadeId, this.dataReuniao)
       .pipe(
         finalize(() => {
           this.gerando = false;

@@ -32,7 +32,7 @@
         <button
           type="button"
           class="btn-trocar-unidade"
-          [disabled]="gerando || revogando"
+          [disabled]="gerando || revogando || salvandoHistorico"
           [attr.aria-expanded]="seletorAberto"
           (click)="seletorAberto = !seletorAberto"
         >
@@ -60,7 +60,7 @@
                 type="button"
                 class="owner-unidade-item"
                 [class.ativo]="u.id === unidadeId"
-                [disabled]="gerando || revogando"
+                [disabled]="gerando || revogando || salvandoHistorico"
                 (click)="trocarUnidade(u.id)"
               >
                 <span><strong>{{ u.nome }}</strong><small>{{ u.tipo }}</small></span>
@@ -92,7 +92,11 @@
           <span class="unidade-meta">
             {{ unidadeTipo }}
             &mdash;
-            {{ dataHoje | date: 'dd/MM/yyyy' }}
+            @if (dataReuniao) {
+              {{ dataReuniao | date: 'dd/MM/yyyy' : 'UTC' }}
+            } @else {
+              Data da reunião não informada
+            }
           </span>
         }
       </div>
@@ -103,7 +107,7 @@
             type="button"
             class="btn-trocar-unidade"
             (click)="seletorAberto = !seletorAberto"
-            [disabled]="gerando || revogando"
+            [disabled]="gerando || revogando || salvandoHistorico"
           >
             <i class="bi bi-arrow-left-right"></i>
             Trocar
@@ -151,29 +155,157 @@
         <span class="rotulo">Unidade</span>
         <strong>{{ unidadeNome }}</strong>
 
-        <span class="rotulo">Reuni&atilde;o de hoje</span>
-        <strong>{{ dataHoje | date: 'dd/MM/yyyy' }}</strong>
+        <label class="rotulo" for="dataReuniaoFrequencia">Data da reunião *</label>
+        <input
+          id="dataReuniaoFrequencia"
+          name="dataReuniao"
+          class="campo-data-reuniao"
+          type="date"
+          required
+          [max]="dataHoje"
+          [value]="dataReuniao"
+          [disabled]="gerando || revogando || salvandoHistorico"
+          (change)="selecionarDataReuniao($any($event.target).value)"
+          [attr.aria-invalid]="dataReuniao && !dataReuniaoSelecionavel ? 'true' : null"
+          aria-describedby="ajudaDataReuniao"
+        />
+        <p id="ajudaDataReuniao" class="ajuda-data-reuniao" [class.invalida]="!!dataReuniao && !dataReuniaoSelecionavel">
+          {{ mensagemDataReuniao }}
+        </p>
       </div>
 
-      <button
-        type="button"
-        class="btn-abrir"
-        (click)="gerarQr()"
-        [disabled]="gerando"
-      >
-        @if (gerando) {
-          Gerando...
-        } @else {
-          <i class="bi bi-qr-code"></i>
-          Gerar QR Code do dia
-        }
-      </button>
-
-      <p class="abertura-ajuda">
-        O QR Code vale at&eacute; o fim do dia. Quem chegar l&ecirc; o c&oacute;digo,
-        informa o nome e tem a presen&ccedil;a registrada.
-      </p>
+      @if (dataReuniaoValida) {
+        <button
+          type="button"
+          class="btn-abrir"
+          (click)="gerarQr()"
+          [disabled]="gerando"
+        >
+          @if (gerando) {
+            Gerando...
+          } @else {
+            <i class="bi bi-qr-code"></i>
+            Gerar QR Code do dia
+          }
+        </button>
+        <p class="abertura-ajuda">
+          O QR Code é válido somente no dia da reunião.
+          Quem chegar lê o código e registra a presença.
+        </p>
+      } @else if (dataReuniaoEhPassada) {
+        <p class="abertura-ajuda aviso-manual">
+          <i class="bi bi-calendar-check"></i>
+          Esta reunião é anterior a hoje. O lançamento será realizado
+          diretamente na lista de membros, sem QR Code.
+        </p>
+      }
     </div>
+  }
+
+  @if (unidadeId && dataReuniaoEhPassada) {
+    <section class="historico-frequencia-card" aria-label="Frequencia de reuniao anterior">
+      <div class="historico-cabecalho">
+        <div>
+          <h3><i class="bi bi-calendar-check"></i> Lançamento de frequência anterior</h3>
+          <p>
+            <strong>{{ unidadeNome }}</strong> —
+            {{ dataReuniao | date: 'dd/MM/yyyy' : 'UTC' }}.
+            Selecione a situação dos membros que deseja registrar ou corrigir.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn-atualizar"
+          (click)="consultarHistorico()"
+          [disabled]="consultandoHistorico || salvandoHistorico"
+        >
+          <i class="bi bi-arrow-clockwise"></i> Recarregar
+        </button>
+      </div>
+
+      @if (consultandoHistorico) {
+        <p class="historico-informacao" role="status">Carregando membros e registros anteriores...</p>
+      }
+      @if (erroHistorico) {
+        <p class="historico-erro" role="alert">{{ erroHistorico }}</p>
+      }
+      @if (!consultandoHistorico && !erroHistorico && !historicoMembros.length) {
+        <p class="historico-informacao">
+          Nenhum membro vinculado foi encontrado para esta unidade.
+          Confira o cadastro de membros e seus vínculos.
+        </p>
+      }
+
+      @if (!consultandoHistorico && historicoMembros.length) {
+        <div class="historico-resumo">
+          <span><strong>{{ historicoMembros.length }}</strong> membro(s) listados</span>
+          <span><strong>{{ totalHistoricoMarcados }}</strong> com situação selecionada</span>
+          <span><strong>{{ historicoAlterados.length }}</strong> alteração(ões) pendente(s)</span>
+        </div>
+        <div class="historico-tabela-rolagem">
+          <table class="historico-tabela">
+            <thead>
+              <tr>
+                <th scope="col">Membro</th>
+                <th scope="col">Situação da chamada</th>
+                <th scope="col">Observação</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (membro of historicoMembros; track membro.membroId) {
+                <tr [class.historico-modificado]="membro.chamadaEdicao !== (membro.chamada ?? '') || membro.observacaoEdicao.trim() !== (membro.observacao ?? '').trim()">
+                  <td>
+                    <strong>{{ membro.nomePreferido || membro.nome }}</strong>
+                    @if (membro.nomePreferido && membro.nomePreferido !== membro.nome) {
+                      <small>{{ membro.nome }}</small>
+                    }
+                    @if (!membro.vinculoAtivo) {
+                      <small>Vínculo atual inativo ou encerrado</small>
+                    }
+                  </td>
+                  <td>
+                    <select
+                      class="historico-select"
+                      [value]="membro.chamadaEdicao"
+                      [disabled]="salvandoHistorico"
+                      (change)="atualizarChamadaHistorica(membro, $any($event.target).value)"
+                      [attr.aria-label]="'Situação de ' + membro.nome"
+                    >
+                      <option value="">Não lançado</option>
+                      <option value="C">Compareceu</option>
+                      <option value="J">Justificou</option>
+                      <option value="V">Visita</option>
+                      <option value="F">Faltou</option>
+                    </select>
+                  </td>
+                  <td>
+                    <input
+                      type="text"
+                      class="historico-observacao"
+                      [value]="membro.observacaoEdicao"
+                      [disabled]="salvandoHistorico"
+                      maxlength="500"
+                      placeholder="Opcional"
+                      (input)="atualizarObservacaoHistorica(membro, $any($event.target).value)"
+                      [attr.aria-label]="'Observação de ' + membro.nome"
+                    />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="historico-acoes">
+          <p>Registros já gravados podem ser corrigidos. Membros sem situação permanecem sem lançamento.</p>
+          <button type="button" class="btn-abrir btn-salvar-historico"
+            [disabled]="salvandoHistorico || !historicoAlterados.length"
+            (click)="salvarFrequenciaAnterior()">
+            <i class="bi bi-save"></i>
+            {{ salvandoHistorico ? 'Salvando...' : 'Salvar frequência da reunião' }}
+          </button>
+        </div>
+      }
+    </section>
   }
 
   @if (token) {
@@ -185,6 +317,11 @@
           <i class="bi bi-qr-code"></i>
           QR Code da chamada
         </div>
+
+        <p class="data-reuniao-qr">
+          <i class="bi bi-calendar-event"></i>
+          Reunião de {{ token.dataReuniao | date: 'dd/MM/yyyy' : 'UTC' }}
+        </p>
 
         <div class="qr-area">
           <qrcode

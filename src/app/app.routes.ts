@@ -191,6 +191,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/frequencia/frequencia-recepcao/frequencia-recepcao')
             .then(m => m.FrequenciaRecepcao)
+      },
+      {
+        path: 'frequencia-vice-presidente',
+        loadComponent: () =>
+          import('./pages/frequencia/frequencia-vice-presidente/frequencia-vice-presidente')
+            .then(m => m.FrequenciaVicePresidente)
       }
 
     ]

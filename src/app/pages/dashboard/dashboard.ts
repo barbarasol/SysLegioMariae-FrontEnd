@@ -9,7 +9,6 @@ import {
   PointElement, LineController, BarController, DoughnutController, Tooltip, Legend
 } from 'chart.js';
 import { Breadcrumb, ItemBreadcrumb } from '../../components/breadcrumb/breadcrumb';
-import { MapaMundialResumo } from '../mapa-mundial/mapa-mundial-resumo';
 
 Chart.register(CategoryScale, LinearScale, BarElement, ArcElement, LineElement,
   PointElement, LineController, BarController, DoughnutController, Tooltip, Legend);
@@ -56,7 +55,7 @@ export interface ResumoDashboard {
 
 @Component({
   standalone: true,
-  imports: [CommonModule, Breadcrumb, MapaMundialResumo],
+  imports: [CommonModule, Breadcrumb],
   selector: 'app-dashboard',
   styleUrl: './dashboard.scss',
   templateUrl: './dashboard.html',
@@ -333,4 +332,245 @@ export class Dashboard implements OnInit, OnDestroy {
       })
     );
   }
+
+  /**
+   * Relatório independente da navegação do Angular, pronto para impressão em
+   * A4 horizontal ou para a opção "Salvar como PDF" do navegador.
+   * Mantém os dados fornecidos pelo backend e captura os gráficos existentes.
+   */
+  imprimirDashboard(): void {
+    const resumo = this.resumo;
+    if (!resumo || this.carregando) return;
+
+    // Abrir diretamente no clique evita o bloqueio de pop-ups pelos navegadores.
+    const janela = window.open('about:blank', '_blank');
+    if (!janela) {
+      this.avisoGraficos = 'O navegador bloqueou a janela de impressão. Permita pop-ups deste site e tente novamente.';
+      this.cdr.markForCheck();
+      return;
+    }
+
+    const escapar = (valor: unknown): string => String(valor ?? '').replace(
+      /[&<>"']/g,
+      (caractere) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[caractere] ?? caractere)
+    );
+    const numero = (valor: unknown): string => Number(valor ?? 0).toLocaleString('pt-BR', {
+      maximumFractionDigits: 0
+    });
+    const decimal = (valor: number | null): string => valor === null
+      ? '—'
+      : valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const dataHora = (valor: string | null): string => {
+      if (!valor) return 'Não informada';
+      const data = new Date(valor);
+      return Number.isNaN(data.getTime())
+        ? 'Não informada'
+        : data.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    };
+    const imagemGrafico = (canvas?: ElementRef<HTMLCanvasElement>): string => {
+      if (!canvas) return '';
+      try {
+        const grafico = this.charts.find(item => item.canvas === canvas.nativeElement);
+        if (grafico) {
+          grafico.stop();
+          grafico.update('none');
+        }
+        return canvas.nativeElement.toDataURL('image/png');
+      } catch (erro) {
+        console.warn('Não foi possível capturar um gráfico para impressão.', erro);
+        return '';
+      }
+    };
+    const membrosImagem = imagemGrafico(this.membrosCanvas);
+    const estruturaImagem = imagemGrafico(this.estruturaCanvas);
+    const evolucaoImagem = imagemGrafico(this.evolucaoCanvas);
+    const graficoHtml = (fonte: string, descricao: string): string => fonte
+      ? `<img class="grafico-imagem" src="${fonte}" alt="${escapar(descricao)}">`
+      : `<p class="sem-grafico">Gráfico indisponível. Consulte os valores apresentados no relatório.</p>`;
+
+    const geradoEm = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    const indicadores = this.campos.map(campo => `
+      <div class="indicador">
+        <span>${escapar(campo.titulo)}</span>
+        <strong>${numero(resumo.totais[campo.chave])}</strong>
+      </div>`).join('');
+    const resumoEstrutura = this.estruturaCategorias.map((campo, index) => `
+      <div class="dado-curto"><span>${escapar(campo.titulo)}</span>
+      <strong>${numero(this.estruturaValores[index])}</strong></div>`).join('');
+    const meses = this.evolucaoAno.map(item => `
+      <div class="mes ${item.membros === null ? 'sem-dados' : ''}">
+        <span>${escapar(this.meses[item.mes - 1])}</span>
+        <strong>${item.membros === null ? '—' : numero(item.membros)}</strong>
+      </div>`).join('');
+    const linhasUnidades = resumo.unidades.map(unidade => `
+      <tr>
+        <td>${escapar(unidade.nome)}</td>
+        <td>${escapar(unidade.tipo)}</td>
+        <td>${escapar(unidade.ultima_atualizacao ? dataHora(unidade.ultima_atualizacao) : 'Sem registros')}</td>
+      </tr>`).join('');
+
+    const documento = `<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SysLegioMariae - Dashboard Concilium - ${escapar(resumo.ano)}</title>
+  <style>
+    @page { size: A4 landscape; margin: 10mm 11mm; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 10px; color: #243049; background: #f2f4f8; }
+    .barra-acoes { background: #152650; color: white; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 15px; }
+    .barra-acoes p { margin: 0; font-size: 13px; }
+    .barra-acoes button { background: #fff; color: #14265c; border: 0; border-radius: 6px; cursor: pointer; padding: 10px 16px; font-size: 13px; font-weight: 700; }
+    .folha { width: 277mm; margin: 14px auto; background: white; padding: 7mm; box-shadow: 0 3px 20px rgba(0,0,0,.09); }
+    .relatorio-topo { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #c9a227; padding-bottom: 9px; margin-bottom: 10px; }
+    .marca { color: #14265c; text-transform: uppercase; letter-spacing: 1.1px; font-size: 11px; font-weight: 800; }
+    h1 { color: #7a2024; font-size: 20px; margin: 5px 0 4px; }
+    h2 { font-size: 12px; color: #14265c; margin: 0 0 8px; }
+    .subtitulo { color: #637086; font-size: 10px; margin: 0; }
+    .metadados { text-align: right; line-height: 1.65; font-size: 10px; color: #546079; }
+    .metadados strong { color: #14265c; }
+    .destaques { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin: 11px 0 13px; }
+    .destaque { background: #eef2fa; border-left: 3px solid #14265c; border-radius: 5px; padding: 8px 10px; }
+    .destaque span { display:block; font-size: 10px; color:#52617c; }
+    .destaque strong { display:block; font-size: 20px; line-height:1.25; color:#14265c; margin-top:3px; }
+    .destaque.ouro { background:#fff8df; border-color:#c9a227; }
+    .destaque.ouro strong { color:#8c6918; }
+    .indicadores { display:grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 5px 7px; margin-bottom: 12px; }
+    .indicador { display:flex; justify-content:space-between; gap:6px; align-items:center; border: 1px solid #dfe5ef; border-radius:4px; padding: 5px 6px; min-width:0; min-height: 31px; }
+    .indicador span { font-size: 9px; color:#526078; }
+    .indicador strong { font-size: 12px; color:#14265c; white-space:nowrap; }
+    .graficos-linha { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grafico-cartao { border: 1px solid #dfe5ef; border-radius:6px; padding:8px 10px; min-width:0; }
+    .grafico-cartao h2 { margin-bottom: 5px; }
+    .grafico-imagem { display:block; width:100%; height: 58mm; object-fit:contain; }
+    .sem-grafico { font-size: 11px; color:#858b97; padding:18px 0; text-align:center; }
+    .linha-texto { display:flex; flex-wrap:wrap; justify-content:center; gap:8px 18px; margin-top:5px; font-size:9px; }
+    .dado-curto { display:flex; gap:4px; white-space:nowrap; }
+    .dado-curto strong { color:#14265c; }
+    .rodape { border-top: 1px solid #dfe5ef; padding-top:7px; margin-top:10px; display:flex; justify-content:space-between; gap:15px; color:#66758b; font-size:9px; }
+    .detalhes { margin-top: 0; }
+    .evolucao-grafico { width:100%; height: 72mm; object-fit:contain; display:block; margin: 6px 0; }
+    .meses { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:4px; margin:10px 0 15px; }
+    .mes { text-align:center; background:#eef2fa; padding:7px 2px; border-radius:4px; }
+    .mes span { display:block; color:#50627e; font-size:9px; }
+    .mes strong { display:block; margin-top:3px; color:#14265c; font-size:11px; }
+    .mes.sem-dados { background:#f5f5f5; }
+    .mes.sem-dados strong { color:#a5a5a5; }
+    .observacao { font-size:9px; color:#69778a; margin:5px 0 10px; }
+    table { width:100%; border-collapse:collapse; font-size:10px; }
+    thead { display:table-header-group; }
+    th { background:#eef2fa; color:#14265c; text-align:left; }
+    th,td { border-bottom:1px solid #e4e8ef; padding:7px 8px; }
+    tr { break-inside:avoid; page-break-inside:avoid; }
+    .coluna-tipo { width:21%; } .coluna-data { width:23%; }
+    @media print {
+      html, body { background:white !important; }
+      body { font-size:10px; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+      .barra-acoes { display:none !important; }
+      .folha { width:auto; box-shadow:none; padding:0; margin:0; }
+      .primeira { break-after:page; page-break-after:always; }
+      .grafico-cartao, .indicador, .destaque, .mes, .relatorio-topo { break-inside:avoid; page-break-inside:avoid; }
+      .detalhes { break-before:page; }
+      .grafico-imagem { height:51mm; }
+      .evolucao-grafico { height:67mm; }
+      h2 { break-after:avoid; page-break-after:avoid; }
+      .rodape { break-inside:avoid; }
+    }
+    @media screen and (max-width:900px) {
+      .folha { width:auto; margin:10px; }
+      .indicadores { grid-template-columns: repeat(2,1fr); }
+      .graficos-linha { grid-template-columns:1fr; }
+      .meses { grid-template-columns:repeat(6,1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="barra-acoes">
+    <p><strong>Relatório pronto para impressão.</strong> Na impressora, selecione <strong>Salvar como PDF</strong> para gerar o arquivo.</p>
+    <button id="botao-imprimir" type="button">Imprimir / Salvar PDF</button>
+  </div>
+  <main>
+    <section class="folha primeira">
+      <header class="relatorio-topo">
+        <div><div class="marca">SysLegioMariae · Legião de Maria</div>
+          <h1>Dashboard — Concilium Legionis</h1>
+          <p class="subtitulo">Indicadores consolidados das unidades diretamente vinculadas ao Concilium.</p></div>
+        <div class="metadados"><div>Ano de referência: <strong>${escapar(resumo.ano)}</strong></div>
+          <div>Última atualização: <strong>${escapar(dataHora(resumo.ultima_atualizacao))}</strong></div>
+          <div>Emissão: <strong>${escapar(geradoEm)}</strong></div></div>
+      </header>
+      <section class="destaques" aria-label="Totais de membros">
+        <div class="destaque"><span>Total de membros</span><strong>${numero(this.totalMembros)}</strong></div>
+        <div class="destaque"><span>Ativos</span><strong>${numero(this.totalAtivos)}</strong></div>
+        <div class="destaque ouro"><span>Auxiliares</span><strong>${numero(this.totalAuxiliares)}</strong></div>
+      </section>
+      <h2>Estrutura e indicadores legionários</h2>
+      <section class="indicadores">${indicadores}</section>
+      <section class="graficos-linha">
+        <article class="grafico-cartao"><h2>Membros por categoria</h2>
+          ${graficoHtml(membrosImagem, 'Distribuição de membros por categoria')}
+          <div class="linha-texto"><span>Pretorianos: <strong>${numero(this.totalPretorianos)}</strong> (${decimal(this.percentualPretorianos)}% dos ativos)</span>
+          <span>Adjutores: <strong>${numero(this.totalAdjutores)}</strong> (${decimal(this.percentualAdjutores)}% dos auxiliares)</span></div>
+        </article>
+        <article class="grafico-cartao"><h2>Estrutura organizacional</h2>
+          ${graficoHtml(estruturaImagem, 'Quantidade por nível hierárquico')}
+          <div class="linha-texto">${resumoEstrutura}</div>
+        </article>
+      </section>
+      <footer class="rodape"><span>Fonte: SysLegioMariae · Dados consolidados de unidade_numeros.</span>
+        <span>Referência: ${escapar(resumo.ano)} · Gerado em ${escapar(geradoEm)}</span></footer>
+    </section>
+    <section class="folha detalhes">
+      <header class="relatorio-topo"><div><div class="marca">SysLegioMariae · Relatório de indicadores</div>
+        <h1>Evolução e atualização das unidades</h1>
+        <p class="subtitulo">Concilium Legionis — Ano ${escapar(resumo.ano)}</p></div>
+        <div class="metadados">Emissão: <strong>${escapar(geradoEm)}</strong></div></header>
+      <section class="grafico-cartao"><h2>Evolução mensal de membros — ${escapar(resumo.ano)}</h2>
+        ${evolucaoImagem
+          ? `<img class="evolucao-grafico" src="${evolucaoImagem}" alt="Evolução mensal de membros">`
+          : graficoHtml('', 'Evolução mensal de membros')}
+        <p class="observacao">Meses sem registros suficientes permanecem sem valor: não são estimados.</p>
+        <div class="meses">${meses}</div>
+      </section>
+      <h2 style="margin-top:12px">Últimas atualizações por unidade diretamente vinculada</h2>
+      <table><thead><tr><th>Unidade</th><th class="coluna-tipo">Tipo</th><th class="coluna-data">Última atualização</th></tr></thead>
+        <tbody>${linhasUnidades || '<tr><td colspan="3">Nenhuma unidade com registros disponíveis.</td></tr>'}</tbody>
+      </table>
+      <footer class="rodape"><span>Relatório gerado a partir das informações exibidas no Dashboard.</span>
+        <span>SysLegioMariae · ${escapar(geradoEm)}</span></footer>
+    </section>
+  </main>
+</body>
+</html>`;
+
+    try {
+      janela.document.open();
+      janela.document.write(documento);
+      janela.document.close();
+      janela.document.getElementById('botao-imprimir')?.addEventListener('click', () => janela.print());
+      // As imagens dos gráficos são cópias PNG dos canvas; aguardar o carregamento
+      // antes de mostrar a caixa de impressão evita gráficos em branco.
+      const imagens = Array.from(janela.document.images);
+      Promise.all(imagens.map(imagem => imagem.complete
+        ? Promise.resolve()
+        : new Promise<void>(resolver => {
+            imagem.addEventListener('load', () => resolver(), { once: true });
+            imagem.addEventListener('error', () => resolver(), { once: true });
+          })
+      )).then(() => {
+        if (!janela.closed) {
+          janela.focus();
+          janela.print();
+        }
+      });
+    } catch (erro) {
+      console.error('Falha ao montar a impressão do Dashboard:', erro);
+      janela.close();
+      this.avisoGraficos = 'Não foi possível preparar o relatório de impressão. Tente novamente.';
+      this.cdr.markForCheck();
+    }
+  }
+
 }

@@ -1,6 +1,7 @@
 import {CommonModule} from '@angular/common';
 import {ChangeDetectorRef,Component,OnInit,inject} from '@angular/core';
 import {FormsModule} from '@angular/forms';
+import {forkJoin} from 'rxjs';
 import {TesourariaService,CatalogosTesouraria,UnidadeTesouraria,ReuniaoTesouraria,LancamentoTesouraria,SaldoImplantacaoTesouraria,FonteTesouraria,FornecedorTesouraria} from '../../services/tesouraria.service';
 
 const hoje=()=>new Date().toLocaleDateString('en-CA');
@@ -12,7 +13,7 @@ export class Tesouraria implements OnInit {
   unidadeId='';
   reunioes:ReuniaoTesouraria[]=[]; reuniaoId=''; lancamentos:LancamentoTesouraria[]=[];
   catalogos:CatalogosTesouraria={contas:[],categorias:[],contrapartes:[],unidades:[]};
-  carregando=false; salvando=false; erro=''; aviso='';
+  carregando=false; salvando=false; imprimindo=false; erro=''; aviso='';
   mostrarReuniao=false; mostrarLancamento=false; mostrarConta=false; mostrarSaldoImplantacao=false;
   mostrarFonte=false; fontes:FonteTesouraria[]=[]; salvandoFonte=false;
   fonteEditandoId=''; fonteNome=''; erroFonte='';
@@ -408,6 +409,257 @@ export class Tesouraria implements OnInit {
       nomeExterno:this.form.origem==='EXTERNA'?this.form.nomeExterno:null};
     this.api.criarLancamento(b).subscribe({next:()=>{this.salvando=false;this.mostrarLancamento=false;this.form.valor='';this.form.finalidade='';this.finalidadeAutomaticaAnterior='';this.aoTrocarCategoria();this.carregarReunioes();},error:e=>{this.salvando=false;this.falha(e);}});
   }
+
+  /**
+   * Relatorio da reuniao selecionada. O saldo inicial vem da view oficial
+   * do Backend, que ja incorpora a implantacao/historico da unidade.
+   * NUNCA incluir o saldo anterior novamente no total de receitas do periodo.
+   */
+  imprimirRelatorio(): void {
+    const unidadeId = this.unidadeId;
+    const reuniaoId = this.reuniaoId;
+    const unidade = this.unidade;
+    if (!unidadeId || !reuniaoId || !unidade || this.imprimindo) return;
+
+    // A janela precisa ser aberta diretamente pelo clique (bloqueio de pop-ups).
+    const janela = window.open('about:blank', '_blank');
+    if (!janela) {
+      this.erro = 'O navegador bloqueou a impressão. Autorize pop-ups deste site e tente novamente.';
+      this.cd.markForCheck();
+      return;
+    }
+
+    this.imprimindo = true;
+    this.erro = '';
+    janela.document.open();
+    janela.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Preparando relatório</title></head><body style="font-family:Arial,sans-serif;padding:30px;color:#24314b">Consultando os lançamentos e conferindo os saldos da reunião...</body></html>');
+    janela.document.close();
+
+    // Nova consulta evita imprimir um estado de tela desatualizado.
+    forkJoin({
+      reunioes: this.api.reunioes(unidadeId),
+      lancamentos: this.api.lancamentos(unidadeId, reuniaoId),
+      catalogos: this.api.catalogos(unidadeId)
+    }).subscribe({
+      next: dados => {
+        try {
+          const reuniao = dados.reunioes.find(item => item.id === reuniaoId);
+          if (!reuniao) throw new Error('A reunião selecionada não foi encontrada.');
+
+          const centavos = (valor: string | number | null | undefined): number => {
+            const texto = String(valor ?? '0');
+            if (!/^-?\d{1,13}(?:\.\d{1,2})?$/.test(texto)) {
+              throw new Error('A API retornou um valor monetário inválido.');
+            }
+            const negativo = texto.startsWith('-');
+            const [inteiro, decimal = ''] = (negativo ? texto.slice(1) : texto).split('.');
+            const total = Number(inteiro) * 100 + Number(decimal.padEnd(2, '0'));
+            if (!Number.isSafeInteger(total)) throw new Error('Valor monetário acima do limite de precisão.');
+            return negativo ? -total : total;
+          };
+          const moedaCentavos = (valor: number): string => (valor / 100).toLocaleString('pt-BR', {
+            style: 'currency', currency: 'BRL', minimumFractionDigits: 2
+          });
+          const escapar = (valor: unknown): string => String(valor ?? '').replace(
+            /[&<>"']/g,
+            caractere => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[caractere] ?? caractere)
+          );
+          const dataBR = (valor: string): string => {
+            const correspondencia = String(valor ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+            return correspondencia ? `${correspondencia[3]}/${correspondencia[2]}/${correspondencia[1]}` : 'Data não informada';
+          };
+
+          const confirmados = dados.lancamentos.filter(item => item.situacao === 'CONFIRMADO');
+          const receitas = confirmados.filter(item => item.tipo === 'RECEITA');
+          const despesas = confirmados.filter(item => item.tipo === 'DESPESA');
+          const totalReceitas = receitas.reduce((soma, item) => soma + centavos(item.valor), 0);
+          const totalDespesas = despesas.reduce((soma, item) => soma + centavos(item.valor), 0);
+          const saldoAnterior = centavos(reuniao.saldoInicial);
+          const totalDisponivel = saldoAnterior + totalReceitas;
+          const saldoFinal = totalDisponivel - totalDespesas;
+
+          // Evita emitir demonstrativo incompleto: a rota de lancamentos tem
+          // limite no servidor. Os totais devem coincidir com a view oficial.
+          if (totalReceitas !== centavos(reuniao.totalReceitas) ||
+              totalDespesas !== centavos(reuniao.totalDespesas) ||
+              saldoFinal !== centavos(reuniao.saldoFinal) ||
+              (Number(reuniao.quantidadeLancamentos) !== confirmados.length)) {
+            throw new Error('Não foi possível conferir todos os lançamentos com os totais oficiais da reunião. A impressão foi suspensa para evitar um relatório financeiro incompleto.');
+          }
+
+          const categorias = dados.catalogos.categorias;
+          const linhasAgrupadas = (itens: typeof confirmados, tipo: 'RECEITA' | 'DESPESA'): string => {
+            const grupos = new Map<string, { titulo: string; itens: typeof confirmados; ordem: number }>();
+            itens.forEach(item => {
+              const indice = categorias.findIndex(cat => cat.id === item.categoriaId);
+              const categoria = indice >= 0 ? categorias[indice] : undefined;
+              const titulo = categoria?.grupo && categoria.grupo !== categoria.nome
+                ? `${categoria.grupo} — ${categoria.nome}`
+                : (categoria?.nome || item.categoria || 'Sem categoria');
+              const chave = `${item.categoriaId}:${titulo}`;
+              if (!grupos.has(chave)) grupos.set(chave, { titulo, itens: [], ordem: indice < 0 ? 999999 : indice });
+              grupos.get(chave)!.itens.push(item);
+            });
+            return Array.from(grupos.values()).sort((a, b) => a.ordem - b.ordem || a.titulo.localeCompare(b.titulo, 'pt-BR'))
+              .map(grupo => {
+                const linhas = grupo.itens.map(item => {
+                  const fonte = String(item.contraparte ?? '').trim();
+                  const finalidade = String(item.finalidade ?? '').trim();
+                  const descricao = finalidade && finalidade.toLocaleLowerCase('pt-BR') !== fonte.toLocaleLowerCase('pt-BR')
+                    ? `${fonte || finalidade} — ${finalidade}` : (fonte || finalidade || 'Sem descrição');
+                  return `<tr><td class="data">${escapar(dataBR(item.data))}</td><td>${escapar(descricao)}</td><td class="valor">${escapar(moedaCentavos(centavos(item.valor)))}</td></tr>`;
+                }).join('');
+                const subtotal = grupo.itens.reduce((soma, item) => soma + centavos(item.valor), 0);
+                return `<tr class="cabecalho-grupo ${tipo === 'RECEITA' ? 'verde' : 'vermelho'}"><td colspan="2">${escapar(grupo.titulo)}</td><td class="valor">${escapar(moedaCentavos(subtotal))}</td></tr>${linhas}`;
+              }).join('');
+          };
+
+          // Distribuição dos movimentos da reunião por conta. Não presume
+          // que o saldo anterior geral pertence a banco/caixa específicos.
+          const movimentacoes = new Map<string, { nome: string; receitas: number; despesas: number }>();
+          confirmados.forEach(item => {
+            const chave = item.contaId || item.conta;
+            if (!movimentacoes.has(chave)) movimentacoes.set(chave, { nome: item.conta || 'Conta não informada', receitas: 0, despesas: 0 });
+            const grupo = movimentacoes.get(chave)!;
+            if (item.tipo === 'RECEITA') grupo.receitas += centavos(item.valor);
+            else if (item.tipo === 'DESPESA') grupo.despesas += centavos(item.valor);
+          });
+          const contasHtml = Array.from(movimentacoes.values()).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+            .map(conta => `<tr><td>${escapar(conta.nome)}</td><td class="valor">${escapar(moedaCentavos(conta.receitas))}</td><td class="valor">${escapar(moedaCentavos(conta.despesas))}</td><td class="valor">${escapar(moedaCentavos(conta.receitas - conta.despesas))}</td></tr>`).join('');
+          const tipo = String(unidade.tipo ?? '').trim();
+          const nomeUnidade = String(unidade.nome ?? '').trim();
+          const nomeCompleto = tipo && !nomeUnidade.toLocaleUpperCase('pt-BR').startsWith(tipo.toLocaleUpperCase('pt-BR') + ' ')
+            ? `${tipo} ${nomeUnidade}` : nomeUnidade;
+          const emissao = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+          const reuniaoAberta = reuniao.status !== 'FECHADA';
+          const relatorio = `<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tesouraria - ${escapar(nomeCompleto)} - ${escapar(dataBR(reuniao.dataReuniao))}</title>
+<style>
+@page { size: A4 portrait; margin: 11mm 12mm 12mm; }
+* { box-sizing: border-box; }
+html, body { padding:0; margin:0; }
+body { font-family: Arial, Helvetica, sans-serif; color:#17263b; font-size:10px; background:#edf1f5; }
+.barra { display:flex; justify-content:space-between; gap:12px; align-items:center; background:#132d4b; color:#fff; padding:13px 18px; }
+.barra button { border:0; border-radius:5px; color:#102e4b; background:#fff; padding:10px 14px; font-weight:700; cursor:pointer; }
+.folha { background:#fff; width:210mm; padding:11mm 12mm; margin:12px auto; box-shadow:0 5px 20px #132d4b20; }
+.marca { font-size:9px; color:#55728b; letter-spacing:1px; text-transform:uppercase; font-weight:700; }
+.titulo { background:#08a5dd; padding:8px 12px; text-align:center; margin-top:6px; color:#092f4b; border:1px solid #007ba8; }
+.titulo h1 { margin:0; font-size:15px; line-height:1.35; }
+.titulo p { margin:3px 0 0; font-weight:700; font-size:11px; }
+.meta { display:flex; justify-content:space-between; gap:10px; color:#52687b; font-size:9px; padding:8px 0 12px; }
+.resumo { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-bottom:12px; }
+.indicador { border:1px solid #d5dfe9; border-top:3px solid #0b7e52; padding:7px 6px; }
+.indicador.abertura { border-color:#d5dfe9; border-top-color:#0b8dbb; }
+.indicador.despesa { border-top-color:#d32935; }
+.indicador.final { border-top-color:#b08a18; background:#fffaf0; }
+.indicador span { display:block; font-size:8px; color:#506477; }
+.indicador strong { display:block; margin-top:4px; white-space:nowrap; font-size:12px; }
+section { margin-top:13px; }
+h2 { font-size:11px; margin:0 0 6px; color:#17334f; text-transform:uppercase; break-after:avoid; }
+table { border-collapse:collapse; width:100%; font-size:9.5px; }
+tr { break-inside:avoid; page-break-inside:avoid; }
+thead { display:table-header-group; }
+th, td { border:1px solid #697989; padding:4px 6px; vertical-align:top; }
+th { background:#e7edf3; font-weight:700; text-align:left; }
+.data { width:22mm; white-space:nowrap; }
+.valor { text-align:right; width:31mm; white-space:nowrap; }
+.cabecalho-grupo { font-weight:700; break-after:avoid; page-break-after:avoid; }
+.cabecalho-grupo.verde { background:#15b56b; color:#082b19; }
+.cabecalho-grupo.vermelho { background:#f5ced1; color:#872532; }
+.secao-titulo { font-size:11px; font-weight:700; text-transform:uppercase; }
+.secao-titulo.verde { background:#0bb55a; }
+.secao-titulo.vermelho { background:#f34949; color:#fff; }
+.linha-total { font-weight:700; background:#e9f7ee; }
+.linha-total.despesas { background:#ffe3e5; }
+.linha-total.disponivel { background:#d6f5e3; }
+.balancete { background:#fff21b; color:#142b35; font-weight:800; text-transform:uppercase; }
+.saldo-final { background:#0bb55a; font-weight:800; font-size:11px; }
+.nota { color:#526477; font-size:9px; line-height:1.45; margin:6px 0; }
+.rodape { border-top:1px solid #a8b7c6; margin-top:16px; padding-top:6px; font-size:8px; display:flex; justify-content:space-between; gap:15px; color:#5f6f80; }
+.alerta-aberta { color:#983a15; background:#fff4e5; border:1px solid #ebbb7b; padding:6px 8px; margin:5px 0 9px; font-size:9px; }
+@media print {
+ html,body { background:#fff !important; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+ .barra { display:none !important; }
+ .folha { width:auto; padding:0; margin:0; box-shadow:none; }
+ section { break-inside:auto; }
+ .indicador { break-inside:avoid; }
+ h1,h2 { break-after:avoid; }
+ .titulo { break-inside:avoid; }
+}
+@media screen and (max-width:800px) { .folha { width:auto; margin:8px; padding:10px; } .resumo { grid-template-columns:repeat(2,1fr); } .barra { flex-wrap:wrap; } }
+</style></head><body>
+<div class="barra"><span><strong>Relatório da Tesouraria</strong> · Selecione “Salvar como PDF” no destino da impressão.</span><button type="button" id="imprimir-pdf">Imprimir / Salvar PDF</button></div>
+<main class="folha">
+<div class="marca">SysLegioMariae · Legião de Maria</div>
+<header class="titulo"><h1>${escapar(nomeCompleto.toLocaleUpperCase('pt-BR'))}</h1><p>RELATÓRIO DA TESOURARIA — ${escapar(dataBR(reuniao.dataReuniao))}</p></header>
+<div class="meta"><span>Reunião: ${escapar(reuniao.id)} · Situação: ${escapar(reuniao.status)}</span><span>Emissão: ${escapar(emissao)}</span></div>
+${reuniaoAberta ? '<div class="alerta-aberta">REUNIÃO ABERTA: relatório provisório, sujeito a novos lançamentos até o fechamento.</div>' : ''}
+<div class="resumo">
+ <div class="indicador abertura"><span>Saldo anterior</span><strong>${escapar(moedaCentavos(saldoAnterior))}</strong></div>
+ <div class="indicador"><span>Receitas do período</span><strong>${escapar(moedaCentavos(totalReceitas))}</strong></div>
+ <div class="indicador despesa"><span>Despesas do período</span><strong>${escapar(moedaCentavos(totalDespesas))}</strong></div>
+ <div class="indicador final"><span>Saldo final</span><strong>${escapar(moedaCentavos(saldoFinal))}</strong></div>
+</div>
+<section><h2>Receitas</h2><table><thead><tr><th class="data">Data</th><th>Fonte pagadora / Finalidade</th><th class="valor">Valor</th></tr></thead><tbody>
+<tr><td colspan="2">Saldo anterior (transportado)</td><td class="valor">${escapar(moedaCentavos(saldoAnterior))}</td></tr>
+${receitas.length ? linhasAgrupadas(receitas, 'RECEITA') : '<tr><td colspan="3">Nenhuma receita confirmada nesta reunião.</td></tr>'}
+<tr class="linha-total"><td colspan="2">TOTAL DE RECEITAS DO PERÍODO</td><td class="valor">${escapar(moedaCentavos(totalReceitas))}</td></tr>
+<tr class="linha-total disponivel"><td colspan="2">TOTAL DISPONÍVEL (SALDO ANTERIOR + RECEITAS)</td><td class="valor">${escapar(moedaCentavos(totalDisponivel))}</td></tr>
+</tbody></table></section>
+<section><h2>Despesas</h2><table><thead><tr><th class="data">Data</th><th>Fornecedor / Finalidade</th><th class="valor">Valor</th></tr></thead><tbody>
+<tr class="secao-titulo vermelho"><td colspan="3">DESPESAS</td></tr>
+${despesas.length ? linhasAgrupadas(despesas, 'DESPESA') : '<tr><td colspan="3">Nenhuma despesa confirmada nesta reunião.</td></tr>'}
+<tr class="linha-total despesas"><td colspan="2">TOTAL DE DESPESAS</td><td class="valor">${escapar(moedaCentavos(totalDespesas))}</td></tr>
+</tbody></table></section>
+<section><h2>Balancete</h2><table><tbody>
+<tr class="balancete"><td colspan="2">BALANCETE</td></tr>
+<tr><td>Saldo anterior</td><td class="valor">${escapar(moedaCentavos(saldoAnterior))}</td></tr>
+<tr><td>Receitas do período</td><td class="valor">${escapar(moedaCentavos(totalReceitas))}</td></tr>
+<tr class="linha-total disponivel"><td>Total disponível</td><td class="valor">${escapar(moedaCentavos(totalDisponivel))}</td></tr>
+<tr class="linha-total despesas"><td>(−) Total de despesas</td><td class="valor">${escapar(moedaCentavos(totalDespesas))}</td></tr>
+<tr class="saldo-final"><td>SALDO FINAL</td><td class="valor">${escapar(moedaCentavos(saldoFinal))}</td></tr>
+</tbody></table></section>
+<section><h2>Movimentação por conta</h2><p class="nota">Abaixo estão os movimentos desta reunião, não os saldos bancários individuais. O saldo anterior geral não foi distribuído automaticamente entre contas.</p>
+<table><thead><tr><th>Conta</th><th class="valor">Receitas</th><th class="valor">Despesas</th><th class="valor">Variação</th></tr></thead><tbody>
+${contasHtml || '<tr><td colspan="4">Sem movimentações confirmadas.</td></tr>'}
+<tr class="linha-total"><td>Variação total da reunião</td><td class="valor">${escapar(moedaCentavos(totalReceitas))}</td><td class="valor">${escapar(moedaCentavos(totalDespesas))}</td><td class="valor">${escapar(moedaCentavos(totalReceitas - totalDespesas))}</td></tr>
+</tbody></table></section>
+<footer class="rodape"><span>SysLegioMariae · Lançamentos confirmados da reunião selecionada</span><span>Gerado em ${escapar(emissao)}</span></footer>
+</main></body></html>`;
+
+          if (janela.closed) return;
+          janela.document.open();
+          janela.document.write(relatorio);
+          janela.document.close();
+          janela.document.getElementById('imprimir-pdf')?.addEventListener('click', () => janela.print());
+          janela.focus();
+          // O botão da nova janela permanece disponível caso o navegador
+          // não permita abrir automaticamente a caixa de impressão.
+          janela.print();
+        } catch (falha) {
+          const mensagem = falha instanceof Error ? falha.message : 'Falha ao preparar o relatório.';
+          if (!janela.closed) {
+            janela.document.body.textContent = mensagem;
+          }
+          this.erro = mensagem;
+          this.cd.markForCheck();
+        } finally {
+          this.imprimindo = false;
+          this.cd.markForCheck();
+        }
+      },
+      error: erro => {
+        this.imprimindo = false;
+        const resposta = erro as { error?: { message?: string }; message?: string };
+        const mensagem = resposta.error?.message || resposta.message || 'Não foi possível consultar os dados para impressão.';
+        if (!janela.closed) janela.document.body.textContent = mensagem;
+        this.erro = mensagem;
+        this.cd.markForCheck();
+      }
+    });
+  }
+
   fechar(){if(!this.gestor||this.reuniao?.status!=='ABERTA')return;
     if(!confirm('Fechar esta reunião? Depois do fechamento, os lançamentos não poderão ser alterados.'))return;
     this.api.fecharReuniao(this.unidadeId,this.reuniaoId).subscribe({next:()=>{this.aviso='Reunião fechada.';this.carregarReunioes();},error:e=>this.falha(e)});

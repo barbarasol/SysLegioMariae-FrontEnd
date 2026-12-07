@@ -1,0 +1,70 @@
+:host{display:block;min-width:0}
+.vice-container{padding:26px;max-width:1700px;margin:auto;color:#342b2d;min-width:0}
+.vice-cabecalho{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin:18px 0 22px}
+.vice-cabecalho h1{color:#73292e;font-size:28px;line-height:1.2;margin:0 0 8px;font-weight:750}
+.vice-cabecalho p{color:#69727c;margin:0;line-height:1.5}
+.distintivo{white-space:nowrap;padding:9px 13px;border-radius:8px;background:#f3e5e6;color:#7f2a32;font-weight:700;font-size:12px}
+.vice-filtros,.vice-metadados{background:#fff;border:1px solid #e7d8da;border-radius:12px;padding:17px;display:flex;gap:14px;align-items:end;flex-wrap:wrap;margin-bottom:17px}
+.vice-filtros label,.vice-metadados label{display:block;font-size:12px;font-weight:700;color:#67434b;margin-bottom:7px}
+.filtro-unidade{flex:3 1 350px;min-width:210px}.filtro-data{flex:1 1 170px;min-width:140px}
+input,select{box-sizing:border-box;width:100%;min-height:41px;border:1px solid #cdb9bd;background:#fff;border-radius:8px;padding:8px 10px;color:#31292a;font:inherit}
+input:focus,select:focus{outline:2px solid #ba7e86;outline-offset:1px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid transparent;padding:10px 16px;min-height:41px;font-weight:700}
+button:disabled{opacity:.55;cursor:not-allowed}
+.btn-principal{background:#93353c;color:white}.btn-principal:not(:disabled):hover{background:#73292e}
+.btn-secundario{background:#fff;border-color:#c79fa5;color:#82333a}.btn-secundario:not(:disabled):hover{background:#fff3f5}
+.btn-impressao{background:#ecf2f8;color:#234e78;border-color:#bfd2e3}
+.vice-dados{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fcfaf9;border:1px solid #e8d9d8;border-left:5px solid #93353c;border-radius:10px;padding:15px 18px;margin-bottom:12px}
+.vice-identidade h2{color:#75282e;font-size:20px;margin:4px 0}
+.vice-identidade span{color:#5f6872;font-size:12px}.rotulo{font-size:10px!important;letter-spacing:.9px;font-weight:700}
+.vice-estado{background:#f8e7d0;color:#77501d;padding:7px 12px;border-radius:99px;font-weight:700;font-size:12px;white-space:nowrap}
+.vice-estado.concluida{background:#def3e5;color:#1b643a}
+.vice-metadados>label:first-child{flex:0 0 150px}.obs-geral{flex:1 1 300px}.registro-meta{display:flex;flex-direction:column;gap:3px;font-size:12px;min-width:170px}
+.registro-meta span{color:#78818d}
+.legenda{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;margin:15px 0 21px;font-size:12px;color:#52606b}
+.legenda b.codigo{display:inline-flex;width:23px;height:23px;align-items:center;justify-content:center;border-radius:5px;margin-right:4px}
+.c{background:#d7f0e0;color:#176b3c}.j{background:#fff0cf;color:#81560e}.v{background:#dcecff;color:#28588d}.f{background:#ffe0e1;color:#922c35}
+.legenda small{font-size:11px;flex-basis:100%;color:#78818d}
+.grupo-chamada{border:1px solid #e3d9dc;background:#fff;border-radius:12px;overflow:hidden;margin:0 0 22px}
+.grupo-chamada.propria{border-color:#c58f95}
+.grupo-titulo{display:flex;gap:10px;align-items:center;background:#f7f0f1;padding:13px 17px;color:#7c3037}
+.grupo-titulo h3{font-size:15px;margin:0}.grupo-titulo span{display:block;font-size:11px;color:#806c6f;margin-top:4px}
+.subtitulo-uf{background:#eef0f3;font-size:12px;text-transform:uppercase;letter-spacing:.5px;margin:0;padding:10px 17px;color:#3e4e60}
+.grade-scroll{overflow-x:auto;max-width:100%}
+.tabela-vice{width:100%;border-collapse:collapse;border-spacing:0;min-width:930px;font-size:12px;table-layout:fixed}
+.tabela-vice th{background:#fbf8f8;color:#75313b;font-weight:700;padding:10px 5px;border:1px solid #e6dde0;text-align:center;font-size:11px}
+.tabela-vice .nome-unidade{width:30%;text-align:left}.tabela-vice .num{width:34px;text-align:center}
+.tabela-vice td{padding:8px 6px;border:1px solid #ece5e7;vertical-align:middle}
+.tabela-vice tbody tr:nth-child(even){background:#fcfafb}
+.tabela-vice td.nome-unidade strong{display:block;font-size:12px;color:#352c2c}
+.tabela-vice td.nome-unidade small{color:#78828b;font-size:10px;display:block;margin-top:3px}
+.celula-cargo{text-align:center;width:auto}
+.celula-cargo select{width:58px;min-height:36px;text-align:center;padding:4px;border-color:#dacbd0;font-weight:700;color:#66313b}
+.celula-cargo small{display:block;max-width:100px;margin:5px auto 0;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#566474}
+.btn-obs{min-height:0!important;padding:3px 6px;color:#64778a;border:0;background:transparent;font-size:12px}
+.aviso{padding:13px 15px;border-radius:8px;background:#e7eef9;color:#375272;margin:12px 0}
+.aviso.erro{background:#ffe7e8;color:#8f2830}.aviso.sucesso{background:#e5f4e9;color:#1e6837}
+.placeholder{text-align:center;padding:40px 18px;background:#fff;border:1px dashed #ddc8cc;border-radius:12px;color:#79838a}
+.placeholder i{font-size:32px;color:#aa6870}.placeholder p{margin:10px 0}.placeholder small{display:block;font-size:12px}
+.rodape-chamada{border:1px solid #dfd7d9;border-radius:12px;padding:17px;background:#fff;margin-bottom:20px}
+.resumo{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:0 0 17px}
+.resumo div{border:1px solid #e2d9dc;padding:10px;border-radius:8px;text-align:center;background:#faf8f8}
+.resumo b{display:block;font-size:21px;color:#783039}.resumo span{font-size:11px;color:#64717c}
+.acoes{display:flex;gap:10px;flex-wrap:wrap}
+.rodape-chamada p{margin:13px 0 0;color:#79818a;font-size:11px}
+@media(max-width:800px){.vice-container{padding:12px}.vice-cabecalho{flex-direction:column}.vice-cabecalho h1{font-size:24px}.resumo{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.vice-dados{flex-direction:column;align-items:flex-start}.acoes button{flex:1 1 100%}}
+
+
+/* Ajustes da chamada nominal e do oficial de conselho ainda nao cadastrado. */
+.tabela-vice .oficial-manual {
+  display: block; width: 100%; min-width: 115px; max-width: 190px;
+  margin-top: 5px; padding: 5px 6px; font-size: 11px;
+  border: 1px solid #d8c8c9; border-radius: 5px; background: #fff;
+}
+.tabela-membros { min-width: 820px; }
+.tabela-membros th, .tabela-membros td { vertical-align: middle; }
+.tabela-membros td:nth-child(2) { min-width: 180px; }
+.tabela-membros td:nth-child(5) { width: 95px; }
+.tabela-membros td:nth-child(5) select { width: 100%; }
+.membros-praesidium .aviso { margin: 12px; }

@@ -74,3 +74,14 @@
   font-weight: 400;
   line-height: 1.4;
 }
+
+/* Impressão A4: a folha é montada numa janela própria, sem barra lateral. */
+.tesouraria .botao-impressao {
+  background: #174d78;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+.tesouraria .botao-impressao:hover:not(:disabled) { background: #103a5b; }

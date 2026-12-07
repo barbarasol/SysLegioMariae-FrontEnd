@@ -1,0 +1,228 @@
+<div class="vice-container">
+  <app-breadcrumb [itens]="itens" />
+
+  <header class="vice-cabecalho">
+    <div>
+      <h1>Frequência / Vice-presidente</h1>
+      <p>Chamada dos próprios oficiais e dos representantes das unidades diretamente filiadas ao Conselho/Praesidium.</p>
+    </div>
+    <div class="distintivo"><i class="bi bi-clipboard-check"></i> Chamada dirigida</div>
+  </header>
+
+  <section class="vice-filtros">
+    <div class="filtro-unidade">
+      <label for="vp-unidade">Unidade responsável pela chamada *</label>
+      <select id="vp-unidade" [(ngModel)]="unidadeId" (ngModelChange)="alterarSelecao()" [disabled]="carregandoUnidades || salvando">
+        <option value="">Selecione a unidade</option>
+        @for (u of unidades; track u.id) {
+          <option [value]="u.id">{{ u.tipo }} {{ u.nome }} — {{ localizacaoUnidade(u) }}</option>
+        }
+      </select>
+    </div>
+    <div class="filtro-data">
+      <label for="vp-data">Data da reunião *</label>
+      <input id="vp-data" type="date" [(ngModel)]="dataReuniao"
+        (ngModelChange)="alterarSelecao()" [max]="hoje" [disabled]="salvando" />
+    </div>
+    <button class="btn-principal" type="button" (click)="abrir()" [disabled]="!podeAbrir">
+      <i class="bi bi-folder2-open"></i> {{ carregando ? 'Carregando...' : 'Abrir chamada' }}
+    </button>
+  </section>
+
+  @if (carregandoUnidades) {<p class="aviso">Carregando unidades autorizadas...</p>}
+  @if (!carregandoUnidades && unidades.length === 0) {
+    <div class="aviso">Não há unidades autorizadas. O vice-presidente deve estar cadastrado como oficial vigente da unidade ou receber autorização direta.</div>
+  }
+  @if (erro) { <div class="aviso erro" role="alert">{{ erro }}</div> }
+  @if (sucesso) { <div class="aviso sucesso" role="status">{{ sucesso }}</div> }
+  @if (!chamada && !carregando) {
+    <div class="placeholder">
+      <i class="bi bi-calendar2-check"></i>
+      <p>Selecione uma unidade e a data da reunião para abrir a chamada.</p>
+      <small>Não gera QR Code. A chamada é registrada pelo usuário autorizado, inclusive para reuniões anteriores.</small>
+    </div>
+  }
+
+  @if (chamada; as d) {
+    <section class="vice-dados">
+      <div class="vice-identidade">
+        <span class="rotulo">LEGIÃO DE MARIA</span>
+        <h2>{{ unidadeSelecionada?.tipo }} {{ unidadeSelecionada?.nome }}</h2>
+        <span>{{ unidadeSelecionada ? localizacaoUnidade(unidadeSelecionada) : '' }} · Reunião de {{ d.dataReuniao | date:'dd/MM/yyyy':'UTC' }}</span>
+      </div>
+      <div class="vice-estado" [class.concluida]="d.situacao === 'CONCLUIDA'">
+        {{ d.situacao === 'NOVA' ? 'Nova chamada' : d.situacao === 'CONCLUIDA' ? 'Concluída' : 'Rascunho' }}
+        @if (alterado) {<span> • não salvo</span>}
+      </div>
+    </section>
+
+    <section class="vice-metadados">
+      <label>Nº da chamada
+        <input type="number" min="1" step="1" [(ngModel)]="d.numeroChamada"
+          (ngModelChange)="marcarAlterado()" [disabled]="!edicaoPermitida" />
+      </label>
+      <label class="obs-geral">Observações da reunião
+        <input type="text" maxlength="2000" [(ngModel)]="d.observacao"
+          (ngModelChange)="marcarAlterado()" [disabled]="!edicaoPermitida"
+          placeholder="Observação opcional" />
+      </label>
+      @if (d.responsavel) {
+        <div class="registro-meta"><span>Última alteração</span><strong>{{ d.responsavel }}</strong></div>
+      }
+    </section>
+
+    <div class="legenda">
+      <strong>Legenda:</strong>
+      <span><b class="codigo c">C</b> Compareceu</span>
+      <span><b class="codigo j">J</b> Justificou</span>
+      <span><b class="codigo v">V</b> Visitou</span>
+      <span><b class="codigo f">F</b> Faltou</span>
+      <small>— significa não informado, não ausência. O Diretor Espiritual recebe J por padrão nas novas chamadas, mas pode ser alterado. Nos conselhos, a presença pode ser informada pelo cargo, mesmo sem oficial cadastrado. Para identificar alguém apresentado durante a reunião, utilize a observação do cargo.</small>
+    </div>
+
+    @if (d.modo === 'MEMBROS') {
+      <section class="grupo-chamada membros-praesidium">
+        <div class="grupo-titulo"><i class="bi bi-people-fill"></i>
+          <div><h3>Chamada nominal — membros ativos do Praesidium</h3>
+            <span>Inclui os oficiais cadastrados. Não permite nomes avulsos sem vínculo de membro.</span></div>
+        </div>
+        @if (d.membros.length === 0) {
+          <div class="aviso erro">Este Praesidium não possui membros ativos cadastrados na data selecionada.
+            Cadastre os membros e o vínculo com o Praesidium antes de realizar a chamada.</div>
+        } @else {
+          <div class="grade-scroll"><table class="tabela-vice tabela-membros">
+            <thead><tr><th class="num">Nº</th><th>Membro</th><th>Categoria</th><th>Ofício na reunião</th><th>Situação</th><th>Observação</th></tr></thead>
+            <tbody>
+              @for (m of d.membros; track m.membroId; let i=$index) {
+                <tr><td class="num">{{i+1}}</td><td><strong>{{m.nome}}</strong></td>
+                  <td>{{m.categoriaNome||'Não informada'}}</td>
+                  <td>{{cargoApresentacao(m.cargoCodigo,m.cargoNome)}}</td>
+                  <td><select [ngModel]="m.situacao ?? ''" (ngModelChange)="definir(m,$event)"
+                    [disabled]="!edicaoPermitida" [attr.aria-label]="'Frequência de '+m.nome">
+                    <option value="">—</option><option value="C">C</option><option value="J">J</option>
+                    <option value="V">V</option><option value="F">F</option></select></td>
+                  <td><button type="button" class="btn-obs" (click)="editarObservacao(m)" [disabled]="!edicaoPermitida"
+                    [title]="m.observacao||'Adicionar observação'">
+                    <i class="bi bi-chat-left-text"></i> {{m.observacao ? 'Editar' : 'Observação'}}
+                  </button></td>
+                </tr>
+              }
+            </tbody>
+          </table></div>
+        }
+      </section>
+    } @else {
+    @if (propria; as unidade) {
+      <section class="grupo-chamada propria">
+        <div class="grupo-titulo"><i class="bi bi-building"></i>
+          <div><h3>1. Oficiais da unidade responsável</h3><span>{{ unidade.tipo }} {{ unidade.nome }}</span></div>
+        </div>
+        <div class="grade-scroll">
+          <table class="tabela-vice">
+            <thead><tr><th class="nome-unidade">Unidade</th>
+              @for (col of unidade.celulas; track col.cargoCodigo) {<th [title]="col.cargoNome">{{col.cargoBreve}}</th>}
+            </tr></thead>
+            <tbody><tr><td class="nome-unidade"><strong>{{ unidade.tipo }} {{ unidade.nome }}</strong>
+              <small>{{ localizacaoUnidade(unidade) }}</small></td>
+              @for (celula of unidade.celulas; track celula.cargoCodigo) {
+                <td class="celula-cargo" [title]="celula.cargoNome + ': ' + (celula.nomeOficial || 'Oficial não cadastrado')">
+                  <select [ngModel]="celula.situacao ?? ''" (ngModelChange)="definir(celula,$event)"
+                    [disabled]="!edicaoPermitida"
+                    [attr.aria-label]="celula.cargoNome + ' de ' + unidade.nome">
+                    <option value="">—</option><option value="C">C</option><option value="J">J</option>
+                    <option value="V">V</option><option value="F">F</option>
+                  </select>
+                  @if (!celula.membroId) {
+                    <small title="Cargo sem oficial cadastrado. Use a observação para identificar o apresentado na reunião.">Sem oficial cadastrado</small>
+                  } @else {
+                    <small [title]="celula.nomeOficial || 'Cargo não vinculado'">{{ celula.nomeOficial }}</small>
+                  }
+                  <button class="btn-obs" type="button" (click)="editarObservacao(celula)" [disabled]="!edicaoPermitida"
+                    [title]="celula.observacao || 'Adicionar observação'"><i class="bi bi-chat-left-text"></i></button>
+                </td>
+              }
+            </tr></tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    @for (grupo of grupos; track grupo.tipo) {
+      <section class="grupo-chamada">
+        <div class="grupo-titulo"><i class="bi bi-diagram-3"></i>
+          <div><h3>{{ grupo.titulo }}</h3><span>Unidades diretamente filiadas</span></div>
+        </div>
+        @for (uf of grupo.gruposUf; track uf.uf) {
+          <h4 class="subtitulo-uf">{{ uf.uf }}</h4>
+          <div class="grade-scroll">
+            <table class="tabela-vice">
+              <thead><tr>
+                <th class="num">Nº</th><th class="nome-unidade">Unidade / Localização</th>
+                @for (col of grupo.tipo === 'PRAESIDIUM' ? colunasPraesidium : colunasConselho; track col.codigo) {
+                  <th [title]="col.codigo">{{ col.nome }}</th>
+                }
+              </tr></thead>
+              <tbody>
+                @for (linha of uf.linhas; track linha.id; let i = $index) {
+                  <tr>
+                    <td class="num">{{ numeroSequencial(grupo,uf.uf,i) }}</td>
+                    <td class="nome-unidade"><strong>{{ linha.tipo }} {{ linha.nome }}</strong>
+                      <small>{{ localizacaoUnidade(linha) }}</small></td>
+                    @for (celula of linha.celulas; track celula.cargoCodigo) {
+                      <td class="celula-cargo" [title]="celula.cargoNome + ': ' + (celula.nomeOficial || 'Oficial não cadastrado')">
+                        <select [ngModel]="celula.situacao ?? ''" (ngModelChange)="definir(celula,$event)"
+                          [disabled]="!edicaoPermitida"
+                          [attr.aria-label]="celula.cargoNome + ' de ' + linha.nome">
+                          <option value="">—</option><option value="C">C</option><option value="J">J</option>
+                          <option value="V">V</option><option value="F">F</option>
+                        </select>
+                        @if (!celula.membroId) {
+                    <small title="Cargo sem oficial cadastrado. Use a observação para identificar o apresentado na reunião.">Sem oficial cadastrado</small>
+                  } @else {
+                    <small [title]="celula.nomeOficial || 'Cargo não vinculado'">{{ celula.nomeOficial }}</small>
+                  }
+                        <button class="btn-obs" type="button" (click)="editarObservacao(celula)" [disabled]="!edicaoPermitida"
+                          [title]="celula.observacao || 'Adicionar observação'"><i class="bi bi-chat-left-text"></i></button>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    } <!-- Fim dos modos: nominal do Praesidium / cargos dos Conselhos -->
+
+    <section class="rodape-chamada">
+      <div class="resumo">
+        <div><b>{{totais.c}}</b><span>Compareceram</span></div>
+        <div><b>{{totais.j}}</b><span>Justificaram</span></div>
+        <div><b>{{totais.v}}</b><span>Visitaram</span></div>
+        <div><b>{{totais.f}}</b><span>Faltaram</span></div>
+        <div><b>{{totais.preenchidos}} / {{totais.total}}</b><span>Informações preenchidas</span></div>
+      </div>
+      <div class="acoes">
+        @if (d.situacao !== 'CONCLUIDA') {
+          <button type="button" class="btn-secundario" (click)="salvar(false)" [disabled]="!edicaoPermitida || (d.modo==='MEMBROS' && !d.membros.length)">
+            <i class="bi bi-floppy"></i> {{salvando?'Salvando...':'Salvar rascunho'}}
+          </button>
+          <button type="button" class="btn-principal" (click)="salvar(true)" [disabled]="!edicaoPermitida || (d.modo==='MEMBROS' && !d.membros.length)">
+            <i class="bi bi-check2-circle"></i> Concluir chamada
+          </button>
+        } @else {
+          <button type="button" class="btn-secundario" (click)="reabrir()" [disabled]="salvando">
+            <i class="bi bi-arrow-counterclockwise"></i> Reabrir com justificativa
+          </button>
+        }
+        <button type="button" class="btn-impressao" (click)="imprimir()"
+          [disabled]="alterado || salvando || d.situacao === 'NOVA'">
+          <i class="bi bi-printer"></i> Impressão / PDF
+        </button>
+      </div>
+      <p>Todo salvamento registra o usuário e a versão da chamada. A conclusão bloqueia alterações até uma reabertura justificada.</p>
+    </section>
+  }
+</div>

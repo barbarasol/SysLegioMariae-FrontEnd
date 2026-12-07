@@ -22,14 +22,9 @@
 
     </a>
 
-    <a
-      routerLink="/frequencia"
-      routerLinkActive="active"
-      class="menu-item">
-
-      <i class="bi bi-calendar-check"></i>
-      <span>Frequência</span>
-
+    <!-- Frequência individual por QR Code: preservar a rota existente. -->
+    <a routerLink="/frequencia" routerLinkActive="active" class="menu-item">
+      <i class="bi bi-calendar-check"></i><span>Frequência</span>
     </a>
 
     <a
@@ -48,14 +43,6 @@
       class="menu-item">
       <i class="bi bi-globe-americas"></i>
       <span>Mapa Mundial</span>
-    </a>
-
-    <a
-      routerLink="/igrejas-sedes"
-      routerLinkActive="active"
-      class="menu-item">
-      <i class="bi bi-building"></i>
-      <span>Igrejas/Sedes</span>
     </a>
 
     <!-- <a
@@ -100,6 +87,10 @@
       </a>
 
       <div class="submenu">
+        <a routerLink="/frequencia-vice-presidente" routerLinkActive="active" class="menu-item subitem">
+          <i class="bi bi-clipboard-check"></i>
+          <span>Frequência / Vice-presidente</span>
+        </a>
         <a routerLink="/oficiais" routerLinkActive="active" class="menu-item subitem">
           <i class="bi bi-person-badge"></i>
           <span>Oficiais</span>
@@ -119,7 +110,7 @@
           class="menu-item subitem"
         >
           <i class="bi bi-calendar-check"></i>
-          <span>Visitas às Unidades</span>
+          <span>Vistas às Unidades</span>
         </a>
 
         <a
@@ -138,15 +129,6 @@
         >
           <i class="bi bi-cash-coin"></i>
           <span>Tesouraria</span>
-        </a>
-
-        <a
-          routerLink="/chamadas"
-          routerLinkActive="active"
-          class="menu-item subitem"
-        >
-          <i class="bi bi-person-check"></i>
-          <span>Chamadas (em desenvolvimento)</span>
         </a>
 
         <a

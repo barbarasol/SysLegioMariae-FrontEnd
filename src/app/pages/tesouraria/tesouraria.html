@@ -95,6 +95,7 @@
     @if (reuniao) {
       <section class="cartao"><div class="linha-titulo"><h2>Lançamentos — reunião de {{reuniao.dataReuniao | date:'dd/MM/yyyy':'UTC'}}</h2>
         <div class="acoes">@if (podeSalvarLancamento){<button type="button" (click)="alternarFormularioLancamento()">+ Nova Tesouraria</button>}
+          <button type="button" class="secundario botao-impressao" (click)="imprimirRelatorio()" [disabled]="imprimindo || carregando || !reuniaoId" title="Gerar relatório da reunião selecionada em PDF A4">{{imprimindo ? 'Preparando relatório...' : 'Impressão / PDF'}}</button>
           @if (gestor && reuniao.status==='ABERTA'){<button type="button" class="secundario" (click)="fechar()">Fechar reunião</button>}</div>
       </div>
       @if (mostrarLancamento && podeSalvarLancamento) {
