@@ -68,3 +68,42 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .tabela-membros td:nth-child(5) { width: 95px; }
 .tabela-membros td:nth-child(5) select { width: 100%; }
 .membros-praesidium .aviso { margin: 12px; }
+
+
+/* Histórico anual — antes da chamada, filtrado pela unidade selecionada. */
+.vice-historico{background:#fff;border:1px solid #e7d8da;border-radius:12px;
+  padding:16px 18px;margin:0 0 20px;min-width:0}
+.vice-historico-cabecalho{display:flex;align-items:center;justify-content:space-between;
+  gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.vice-historico-cabecalho h2{font-size:17px;color:#793138;margin:0 0 4px}
+.vice-historico-cabecalho p{font-size:12px;color:#67727d;margin:0}
+.vice-historico-scroll{max-width:100%;overflow-x:auto}
+.vice-historico-tabela{width:100%;min-width:760px;border-collapse:collapse;font-size:12px}
+.vice-historico-tabela th{background:#f8f3f4;text-align:left;color:#72353b;
+  padding:9px 11px;border-bottom:1px solid #e5d7da;font-size:11px;white-space:nowrap}
+.vice-historico-tabela td{padding:9px 11px;border-bottom:1px solid #eee5e7;vertical-align:middle}
+.vice-historico-tabela tbody tr:hover{background:#fcf8f9}
+.vice-historico-tabela td small{display:block;color:#6c7782;margin-top:3px}
+.historico-status{display:inline-block;padding:4px 9px;border-radius:99px;
+  background:#fff0d8;color:#80561f;font-size:11px;font-weight:700}
+.historico-status.concluida{background:#e1f3e6;color:#23683c}
+.historico-editar{min-height:34px;padding:6px 10px;white-space:nowrap;font-size:12px}
+.vice-historico-vazio{margin:12px 0 3px;color:#68747f;font-size:12px}
+.historico-orientacao{margin:11px 0 0;color:#707b85;font-size:11px}
+
+
+/* Novo fluxo: selecionar unidade, consultar historico e so entao informar a data. */
+.orientacao-unidade{display:block;color:#78818a;font-size:11px;margin-top:6px;font-weight:400}
+.vice-historico-acoes{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.vp-nova-chamada{display:flex;gap:13px;align-items:flex-end;flex-wrap:wrap;
+  background:#faf6f7;border:1px solid #ead7db;border-radius:10px;padding:13px 15px;margin:0 0 17px}
+.vp-nova-descricao{display:flex;flex-direction:column;gap:4px;flex:1 1 230px}
+.vp-nova-descricao strong{font-size:14px;color:#793138}
+.vp-nova-descricao span{font-size:12px;color:#65717b}
+.vp-nova-chamada .filtro-data{flex:0 1 185px;min-width:160px}
+.vp-nova-chamada .filtro-data label{display:block;font-size:12px;font-weight:700;color:#67434b;margin-bottom:6px}
+.vp-nova-acoes{display:flex;gap:8px;flex-wrap:wrap}
+.vp-data-existente{flex-basis:100%;color:#813c31;background:#fff0e8;border-radius:7px;
+  padding:9px 11px;margin:0;font-size:12px}
+@media(max-width:650px){.vice-historico-acoes,.vp-nova-acoes{width:100%}
+  .vice-historico-acoes button,.vp-nova-acoes button{flex:1 1 auto}}

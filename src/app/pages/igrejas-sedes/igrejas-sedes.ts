@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom, forkJoin } from 'rxjs';
 import {
@@ -16,6 +16,7 @@ type FormularioIgreja = {
   subdivisaoLocalId: string; codigoPostal: string; logradouro: string;
   numeroLogradouro: string; complemento: string; bairro: string;
   celular: string; telefone: string; telefone2: string; email: string; site: string;
+  distanciaConselho: number | null; horasDistanciaConselho: string;
 };
 
 @Component({
@@ -64,6 +65,20 @@ export class IgrejasSedes implements OnInit {
   private edicaoSeq = 0;
   private cepSeq = 0;
   private detalheSeq = 0;
+
+  // Modal independente: nao altera a igreja selecionada para cadastro/edicao.
+  igrejaModalUnidades: IgrejaOpcao | null = null;
+  unidadesModal: UnidadeVinculadaIgreja[] = [];
+  carregandoUnidadesModal = false;
+  erroUnidadesModal = '';
+  private modalSeq = 0;
+  private focoAnteriorModal: HTMLElement | null = null;
+
+  @ViewChild('janelaModalUnidades')
+  private janelaModalUnidades?: ElementRef<HTMLElement>;
+
+  @ViewChild('painelCadastroIgreja')
+  private painelCadastroIgreja?: ElementRef<HTMLElement>;
 
   constructor(
     private cadastro: CadastroUnidadeService,
@@ -153,7 +168,8 @@ export class IgrejasSedes implements OnInit {
       nome: '', padre: '', paisId: '', ufId: '', municipioId: '',
       subdivisaoLocalId: '', codigoPostal: '', logradouro: '',
       numeroLogradouro: '', complemento: '', bairro: '', celular: '',
-      telefone: '', telefone2: '', email: '', site: ''
+      telefone: '', telefone2: '', email: '', site: '',
+      distanciaConselho: null, horasDistanciaConselho: ''
     };
   }
 
@@ -258,10 +274,86 @@ export class IgrejasSedes implements OnInit {
     finally { if (seq === this.buscaSeq) this.pesquisando = false; this.cdr.detectChanges(); }
   }
 
-  /** Abre os vínculos da igreja diretamente pela tabela de resultados. */
+  /** Consulta as unidades em um modal, sem modificar o cadastro atualmente selecionado. */
   async visualizarUnidadesDaIgreja(igrejaId: string): Promise<void> {
-    this.igrejaId = igrejaId;
-    await this.selecionarIgreja();
+    const igreja = this.igrejas.find(item => item.id === igrejaId);
+    const total = igreja ? this.totalUnidadesDaIgreja(igreja) : null;
+    if (!igreja || total === null || total <= 0 || this.pesquisando || this.salvando) return;
+
+    const seq = ++this.modalSeq;
+    this.focoAnteriorModal = document.activeElement instanceof HTMLElement
+      ? document.activeElement : null;
+    this.igrejaModalUnidades = igreja;
+    this.unidadesModal = [];
+    this.erroUnidadesModal = '';
+    this.carregandoUnidadesModal = true;
+    this.cdr.detectChanges();
+    this.janelaModalUnidades?.nativeElement.focus();
+
+    try {
+      const unidades = await firstValueFrom(this.cadastro.listarUnidadesDaIgreja(igrejaId));
+      if (seq !== this.modalSeq) return;
+      this.unidadesModal = [...unidades].sort((a, b) =>
+        a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base', numeric: true }) ||
+        a.tipoNome.localeCompare(b.tipoNome, 'pt-BR', { sensitivity: 'base' })
+      );
+    } catch (erro) {
+      if (seq !== this.modalSeq) return;
+      this.erroUnidadesModal = erro instanceof HttpErrorResponse
+        ? mensagemDeErro(erro, 'Não foi possível consultar as unidades vinculadas.')
+        : 'Não foi possível consultar as unidades vinculadas.';
+    } finally {
+      if (seq === this.modalSeq) {
+        this.carregandoUnidadesModal = false;
+        this.cdr.detectChanges();
+      }
+    }
+  }
+
+  fecharModalUnidades(): void {
+    if (!this.igrejaModalUnidades) return;
+    ++this.modalSeq; // Ignora resposta de consulta que ainda esteja em andamento.
+    this.igrejaModalUnidades = null;
+    this.unidadesModal = [];
+    this.carregandoUnidadesModal = false;
+    this.erroUnidadesModal = '';
+    this.cdr.detectChanges();
+    this.focoAnteriorModal?.focus();
+    this.focoAnteriorModal = null;
+  }
+
+  /** Fecha com Esc e restringe o foco à janela enquanto ela estiver aberta. */
+  @HostListener('document:keydown', ['$event'])
+  aoTeclarNoModal(evento: KeyboardEvent): void {
+    if (!this.igrejaModalUnidades) return;
+    if (evento.key === 'Escape') {
+      evento.preventDefault();
+      this.fecharModalUnidades();
+      return;
+    }
+    if (evento.key !== 'Tab') return;
+    const painel = this.janelaModalUnidades?.nativeElement;
+    if (!painel) return;
+    const focaveis = Array.from(painel.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
+    )).filter(elemento => elemento.getClientRects().length > 0);
+    if (!focaveis.length) {
+      evento.preventDefault();
+      painel.focus();
+      return;
+    }
+    const primeiro = focaveis[0];
+    const ultimo = focaveis[focaveis.length - 1];
+    if (evento.shiftKey && (document.activeElement === primeiro || document.activeElement === painel)) {
+      evento.preventDefault();
+      ultimo.focus();
+    } else if (!evento.shiftKey && document.activeElement === ultimo) {
+      evento.preventDefault();
+      primeiro.focus();
+    } else if (!painel.contains(document.activeElement)) {
+      evento.preventDefault();
+      primeiro.focus();
+    }
   }
 
   async selecionarIgreja(): Promise<void> {
@@ -286,6 +378,36 @@ export class IgrejasSedes implements OnInit {
       this.podeEditar = resultado.permissao.podeEditar;
     } catch (erro) { if (seq === this.detalheSeq) this.mostrarErro(erro, 'Erro ao carregar os vínculos da igreja.'); }
     finally { if (seq === this.detalheSeq) this.carregandoDetalhes = false; this.cdr.detectChanges(); }
+  }
+
+  /**
+   * Ação direta da tabela de pesquisa. Não depende do modal de unidades:
+   * seleciona a igreja, verifica a permissão no Backend e abre seu cadastro.
+   * O servidor continua responsável por autorizar a gravação.
+   */
+  async editarIgrejaDaLista(igrejaId: string): Promise<void> {
+    if (this.pesquisando || this.salvando || this.carregandoDetalhes) return;
+    const igreja = this.igrejas.find(item => item.id === igrejaId);
+    if (!igreja) return;
+
+    this.igrejaId = igrejaId;
+    await this.selecionarIgreja();
+
+    // Uma pesquisa ou seleção posterior pode ter substituído esta igreja.
+    if (this.igrejaId !== igrejaId || this.igrejaSelecionada?.id !== igrejaId) return;
+
+    if (!this.podeEditar) {
+      this.toast.erro('Seu usuário não possui permissão para editar esta Igreja/Paróquia/Sede.');
+      this.cdr.detectChanges();
+      this.painelCadastroIgreja?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+
+    await this.iniciarEdicao();
+    if (this.igrejaId === igrejaId && this.editando) {
+      this.cdr.detectChanges();
+      this.painelCadastroIgreja?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   iniciarNovaIgreja(): void {
@@ -327,7 +449,9 @@ export class IgrejasSedes implements OnInit {
       codigoPostal: i.codigoPostal ?? '', logradouro: i.logradouro ?? '',
       numeroLogradouro: i.numeroLogradouro ?? '', complemento: i.complemento ?? '',
       bairro: i.bairro ?? '', celular: i.celular ?? '', telefone: i.telefone ?? '',
-      telefone2: i.telefone2 ?? '', email: i.email ?? '', site: i.site ?? ''
+      telefone2: i.telefone2 ?? '', email: i.email ?? '', site: i.site ?? '',
+      distanciaConselho: i.distanciaConselho ?? null,
+      horasDistanciaConselho: i.horasDistanciaConselho ?? ''
     };
     this.edicaoUfs = [];
     this.edicaoMunicipios = [];
@@ -479,11 +603,151 @@ export class IgrejasSedes implements OnInit {
     this.cdr.detectChanges();
   }
 
+
+  /** Distância/tempo de consulta: prioriza uma unidade vinculada, sem
+   * sobrescrever os valores próprios do cadastro da igreja. */
+  distanciaDaUnidadeParaConsulta(igreja: IgrejaOpcao): number | null {
+    return igreja.distanciaConselhoConsulta !== undefined
+      ? igreja.distanciaConselhoConsulta
+      : igreja.distanciaConselho;
+  }
+
+  horasDaUnidadeParaConsulta(igreja: IgrejaOpcao): string | null {
+    return igreja.horasDistanciaConselhoConsulta !== undefined
+      ? igreja.horasDistanciaConselhoConsulta
+      : igreja.horasDistanciaConselho;
+  }
+
+  /** Apresentação padronizada para listagens, detalhes e impressão. */
+  formatarDistanciaConselho(valor: number | null | undefined): string {
+    if (valor === null || valor === undefined || !Number.isFinite(Number(valor))) return 'Não informada';
+    return `${Number(valor).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} km`;
+  }
+
+  formatarHorasDistanciaConselho(valor: string | null | undefined): string {
+    return valor?.trim() ? `${valor.trim()} h` : 'Não informado';
+  }
+
+  /** Relatório da consulta exibida: A4 horizontal, Vexillum e rodapé institucional. */
+  imprimirIgrejas(): void {
+    const igrejas = this.igrejasFiltradas;
+    if (this.pesquisando || !this.pesquisaExecutada || igrejas.length === 0) return;
+    const popup = window.open('', '_blank');
+    if (!popup) {
+      this.toast.erro('O navegador bloqueou a janela de impressão. Permita pop-ups para este sistema.');
+      return;
+    }
+
+    const escapar = (valor: unknown): string => String(valor ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const pais = this.paises.find(item => item.id === this.paisId)?.nome ?? 'Todos os países';
+    const uf = this.ufs.find(item => item.id === this.ufId)?.nome ?? 'Todas as UFs';
+    const municipio = this.municipios.find(item => item.id === this.municipioId)?.nome ?? 'Todos os municípios';
+    const subdivisao = this.subdivisoes.find(item => item.id === this.subdivisaoLocalId)?.nome ?? 'Todas as subdivisões';
+    const vinculo = this.filtroVinculoUnidade === 'com' ? 'Com unidade vinculada'
+      : this.filtroVinculoUnidade === 'sem' ? 'Sem unidade vinculada' : 'Todas as igrejas';
+    const consulta = [
+      `País: ${pais}`, `UF: ${uf}`, `Município: ${municipio}`,
+      `Subdivisão: ${subdivisao}`, `Vínculo: ${vinculo}`,
+      ...(this.filtroIgreja.trim() ? [`Nome: ${this.filtroIgreja.trim()}`] : [])
+    ];
+    const data = new Date();
+    const dataEmissao = new Intl.DateTimeFormat('pt-BR', {
+      timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric'
+    }).format(data);
+    const horaEmissao = new Intl.DateTimeFormat('pt-BR', {
+      timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    }).format(data);
+
+    // Somente na consulta de todas as igrejas, destacar aquelas
+    // que não possuem nenhuma unidade legionária vinculada.
+    const linhas = igrejas.map((igreja, index) => {
+      const totalUnidades = this.totalUnidadesDaIgreja(igreja);
+      const semUnidade = this.filtroVinculoUnidade === 'todos' && totalUnidades === 0;
+      return `<tr${semUnidade ? ' class="sem-unidade"' : ''}>
+      <td class="numero">${index + 1}</td>
+      <td>${escapar(this.nomePaisDaIgreja(igreja))}</td>
+      <td>${escapar(igreja.ufSigla || igreja.ufNome || '—')}</td>
+      <td>${escapar(igreja.municipioNome || '—')}</td>
+      <td>${escapar(igreja.subdivisaoLocalNome || '—')}</td>
+      <td class="nome">${escapar(igreja.nome)}</td>
+      <td class="numero">${escapar(this.formatarDistanciaConselho(this.distanciaDaUnidadeParaConsulta(igreja)))}</td>
+      <td class="numero">${escapar(this.formatarHorasDistanciaConselho(this.horasDaUnidadeParaConsulta(igreja)))}</td>
+      <td class="numero">${escapar(totalUnidades ?? '—')}</td>
+    </tr>`;
+    }).join('');
+
+    const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+    <title>SysLegioMariae — Igrejas / Paróquias / Sedes</title>
+    <style>
+      @page { size: A4 landscape; margin: 13mm 10mm 19mm; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font: 10px Arial, Helvetica, sans-serif; color: #24313d; }
+      header { position: relative; min-height: 61px; border-bottom: 2px solid #802329; padding: 1mm 24mm 3mm; text-align: center; }
+      header img { position: absolute; left: 0; top: 0; max-width: 16mm; max-height: 19mm; object-fit: contain; }
+      h1 { font-size: 15px; color: #7f2329; margin: 2px 0 3px; }
+      h2 { font-size: 12px; margin: 0 0 3px; }
+      .filtros { display: flex; gap: 5px 13px; flex-wrap: wrap; font-size: 9px; margin: 9px 0; }
+      .resumo { font-weight: 700; margin: 6px 0 8px; }
+      table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 8.8px; }
+      thead { display: table-header-group; } tr { page-break-inside: avoid; }
+      th { background: #e9edf1; color: #293e50; }
+      th, td { border: 1px solid #afb7c0; padding: 5px 4px; text-align: left; overflow-wrap: anywhere; }
+      tbody tr:nth-child(even) { background: #f7f8fa; }
+      th:nth-child(1) { width: 4%; } th:nth-child(2) { width: 9%; } th:nth-child(3) { width: 7%; }
+      th:nth-child(4) { width: 12%; } th:nth-child(5) { width: 12%; } th:nth-child(6) { width: 30%; }
+      th:nth-child(7) { width: 10%; } th:nth-child(8) { width: 9%; } th:nth-child(9) { width: 7%; }
+      .numero { text-align: center; } .nome { font-weight: 600; }
+      .sem-unidade td { font-weight: 700; }
+      /* Destaque somente na coluna do nome da igreja sem unidade. */
+      .sem-unidade td.nome {
+        background-color: #000000 !important;
+        color: #ffffff !important;
+        font-weight: 700 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      footer { position: fixed; left: 0; right: 0; bottom: -12mm; border-top: 1px solid #aeb4bc;
+        padding-top: 4px; text-align: right; color: #4b5563; font-size: 9px; }
+      @media screen { body { padding: 16px; max-width: 1300px; margin: auto; } footer { position: static; margin-top: 15px; } }
+    </style></head><body>
+    <header><img src="${escapar(window.location.origin)}/relatorios/Vexillum_Legionis.jpg" alt="Vexillum Legio Mariae">
+      <h1>LEGIÃO DE MARIA</h1><h2>IGREJAS / PARÓQUIAS / SEDES</h2>
+      <div>Relatório de consulta cadastral — SysLegioMariae</div></header>
+    <div class="filtros">${consulta.map(item => `<span>${escapar(item)}</span>`).join('')}</div>
+    <div class="resumo">Total de igrejas na consulta: ${igrejas.length}</div>
+    <table><thead><tr><th>Nº</th><th>País</th><th>UF</th><th>Município</th><th>RA / Subdivisão</th>
+      <th>Igreja / Paróquia / Sede</th><th>Distância conselho</th><th>Tempo desloc.</th><th>Unidades</th></tr></thead>
+    <tbody>${linhas}</tbody></table>
+    <footer>Relatório gerado pelo SysLegioMariae em ${escapar(dataEmissao)} às ${escapar(horaEmissao)}h</footer>
+    </body></html>`;
+
+    popup.addEventListener('load', () => {
+      const imagem = popup.document.querySelector('header img') as HTMLImageElement | null;
+      if (imagem && !imagem.complete) {
+        imagem.addEventListener('load', () => { popup.focus(); popup.print(); }, { once: true });
+        imagem.addEventListener('error', () => { popup.focus(); popup.print(); }, { once: true });
+      } else { popup.focus(); popup.print(); }
+    }, { once: true });
+    popup.document.open();
+    popup.document.write(html);
+    popup.document.close();
+  }
+
   async salvar(): Promise<void> {
     if ((!this.podeEditar && !this.criando) || (!this.igrejaId && !this.criando) || !this.editando || this.salvando) return;
     const f = this.formulario;
     if (!f.nome.trim() || !f.municipioId) {
       this.toast.erro('Informe o nome e o Município/Localidade da Igreja/Paróquia/Sede.');
+      return;
+    }
+    if (f.distanciaConselho !== null && (!Number.isFinite(f.distanciaConselho) || f.distanciaConselho < 0 || f.distanciaConselho > 9999999.99 || Math.abs(f.distanciaConselho * 100 - Math.round(f.distanciaConselho * 100)) > 0.000001)) {
+      this.toast.erro('Informe uma distância válida em km (até duas casas decimais).');
+      return;
+    }
+    if (f.horasDistanciaConselho.trim() && !/^\d{1,3}:[0-5]\d$/.test(f.horasDistanciaConselho.trim())) {
+      this.toast.erro('Informe o tempo de deslocamento no formato HH:MM.');
       return;
     }
     const payload: CriarIgrejaRequest = {
@@ -495,7 +759,9 @@ export class IgrejasSedes implements OnInit {
       complemento: f.complemento.trim() || null,
       celular: f.celular.trim() || null, telefone: f.telefone.trim() || null,
       telefone2: f.telefone2.trim() || null,
-      email: f.email.trim() || null, site: f.site.trim() || null
+      email: f.email.trim() || null, site: f.site.trim() || null,
+      distanciaConselho: f.distanciaConselho,
+      horasDistanciaConselho: f.horasDistanciaConselho.trim() || null
     };
     this.salvando = true;
     try {

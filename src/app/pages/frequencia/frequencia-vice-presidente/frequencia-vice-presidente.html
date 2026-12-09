@@ -9,25 +9,108 @@
     <div class="distintivo"><i class="bi bi-clipboard-check"></i> Chamada dirigida</div>
   </header>
 
-  <section class="vice-filtros">
+  <section class="vice-filtros" aria-label="Seleção da unidade responsável">
     <div class="filtro-unidade">
       <label for="vp-unidade">Unidade responsável pela chamada *</label>
-      <select id="vp-unidade" [(ngModel)]="unidadeId" (ngModelChange)="alterarSelecao()" [disabled]="carregandoUnidades || salvando">
+      <select id="vp-unidade" [(ngModel)]="unidadeId" (ngModelChange)="alterarSelecao()" [disabled]="carregandoUnidades || salvando || carregando">
         <option value="">Selecione a unidade</option>
         @for (u of unidades; track u.id) {
           <option [value]="u.id">{{ u.tipo }} {{ u.nome }} — {{ localizacaoUnidade(u) }}</option>
         }
       </select>
+      <small class="orientacao-unidade">Escolha a unidade para consultar as chamadas registradas no ano corrente.</small>
     </div>
-    <div class="filtro-data">
-      <label for="vp-data">Data da reunião *</label>
-      <input id="vp-data" type="date" [(ngModel)]="dataReuniao"
-        (ngModelChange)="alterarSelecao()" [max]="hoje" [disabled]="salvando" />
-    </div>
-    <button class="btn-principal" type="button" (click)="abrir()" [disabled]="!podeAbrir">
-      <i class="bi bi-folder2-open"></i> {{ carregando ? 'Carregando...' : 'Abrir chamada' }}
-    </button>
   </section>
+
+  @if (unidadeId) {
+    <section class="vice-historico" aria-labelledby="vp-historico-titulo">
+      <div class="vice-historico-cabecalho">
+        <div>
+          <h2 id="vp-historico-titulo">Chamadas registradas em {{ anoCorrente }}</h2>
+          <p>{{ unidadeSelecionada?.tipo }} {{ unidadeSelecionada?.nome }} — Rascunhos e chamadas concluídas.</p>
+        </div>
+        <div class="vice-historico-acoes">
+          <button class="btn-principal" type="button" (click)="iniciarNovaChamada()"
+            [disabled]="salvando || carregando || carregandoHistorico" title="Cadastrar uma nova reunião">
+            <i class="bi bi-plus-circle"></i> Nova Chamada
+          </button>
+          <button class="btn-secundario" type="button" (click)="carregarHistorico()"
+            [disabled]="carregandoHistorico || carregandoUnidades || salvando"
+            title="Atualizar chamadas desta unidade">
+            <i class="bi bi-arrow-clockwise"></i>
+            {{ carregandoHistorico ? 'Atualizando...' : 'Atualizar lista' }}
+          </button>
+        </div>
+      </div>
+
+      @if (novaChamadaAberta) {
+        <div class="vp-nova-chamada" aria-labelledby="vp-nova-titulo">
+          <div class="vp-nova-descricao">
+            <strong id="vp-nova-titulo"><i class="bi bi-calendar-plus"></i> Nova Chamada</strong>
+            <span>Informe a data da reunião para abrir a chamada da unidade selecionada.</span>
+          </div>
+          <div class="filtro-data">
+            <label for="vp-data">Data da reunião *</label>
+            <input id="vp-data" type="date" [(ngModel)]="dataReuniao" [max]="hoje"
+              [disabled]="carregando || salvando" />
+          </div>
+          <div class="vp-nova-acoes">
+            <button class="btn-principal" type="button" (click)="abrirNovaChamada()" [disabled]="!podeAbrirNova">
+              <i class="bi bi-folder2-open"></i> {{ carregando ? 'Carregando...' : 'Abrir nova chamada' }}
+            </button>
+            <button class="btn-secundario" type="button" (click)="cancelarNovaChamada()" [disabled]="carregando || salvando">Cancelar</button>
+          </div>
+          @if (chamadaNaData) {
+            <p class="vp-data-existente">Já existe a chamada nº {{ chamadaNaData.numeroChamada }} nesta data. Use o botão <strong>Editar</strong> na lista abaixo.</p>
+          }
+        </div>
+      }
+
+      @if (carregandoHistorico) {
+        <p class="aviso" role="status">Consultando chamadas da unidade...</p>
+      } @else if (erroHistorico) {
+        <div class="aviso erro" role="alert">Não foi possível consultar o histórico: {{ erroHistorico }}</div>
+      } @else if (chamadasVisiveis.length === 0) {
+        <p class="vice-historico-vazio">Nenhuma chamada registrada em {{ anoCorrente }} para esta unidade. Clique em <strong>Nova Chamada</strong> para começar.</p>
+      } @else {
+        <div class="vice-historico-scroll">
+          <table class="vice-historico-tabela">
+            <thead><tr>
+              <th>Nº</th><th>Unidade</th><th>Data da reunião</th>
+              <th>Situação</th><th>Última atualização</th><th>Ação</th>
+            </tr></thead>
+            <tbody>
+              @for (item of chamadasVisiveis; track item.id) {
+                <tr>
+                  <td><strong>{{ item.numeroChamada }}</strong></td>
+                  <td><strong>{{ item.unidadeTipo }} {{ item.unidadeNome }}</strong></td>
+                  <td>{{ item.dataReuniao | date:'dd/MM/yyyy':'UTC' }}</td>
+                  <td>
+                    <span class="historico-status" [class.concluida]="item.situacao === 'CONCLUIDA'">
+                      {{ item.situacao === 'CONCLUIDA' ? 'Concluída' : 'Rascunho' }}
+                    </span>
+                  </td>
+                  <td>
+                    {{ item.atualizadoEm | date:'dd/MM/yyyy HH:mm' }}
+                    @if (item.responsavel) {<small>{{ item.responsavel }}</small>}
+                  </td>
+                  <td>
+                    <button type="button" class="btn-secundario historico-editar"
+                      [disabled]="salvando || carregando"
+                      (click)="editarHistorico(item)"
+                      [attr.aria-label]="'Abrir chamada nº ' + item.numeroChamada + ' da unidade ' + item.unidadeNome">
+                      <i class="bi bi-pencil-square"></i> Editar
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="historico-orientacao">Chamadas concluídas exigem reabertura com justificativa antes de qualquer alteração.</p>
+      }
+    </section>
+  }
 
   @if (carregandoUnidades) {<p class="aviso">Carregando unidades autorizadas...</p>}
   @if (!carregandoUnidades && unidades.length === 0) {
@@ -35,16 +118,16 @@
   }
   @if (erro) { <div class="aviso erro" role="alert">{{ erro }}</div> }
   @if (sucesso) { <div class="aviso sucesso" role="status">{{ sucesso }}</div> }
-  @if (!chamada && !carregando) {
+  @if (!unidadeId && !carregandoUnidades && !chamada) {
     <div class="placeholder">
       <i class="bi bi-calendar2-check"></i>
-      <p>Selecione uma unidade e a data da reunião para abrir a chamada.</p>
-      <small>Não gera QR Code. A chamada é registrada pelo usuário autorizado, inclusive para reuniões anteriores.</small>
+      <p>Selecione primeiro a unidade responsável pela frequência.</p>
+      <small>Depois você poderá editar uma chamada existente ou criar uma nova.</small>
     </div>
   }
 
   @if (chamada; as d) {
-    <section class="vice-dados">
+    <section id="vp-dados" class="vice-dados">
       <div class="vice-identidade">
         <span class="rotulo">LEGIÃO DE MARIA</span>
         <h2>{{ unidadeSelecionada?.tipo }} {{ unidadeSelecionada?.nome }}</h2>
@@ -75,7 +158,7 @@
       <strong>Legenda:</strong>
       <span><b class="codigo c">C</b> Compareceu</span>
       <span><b class="codigo j">J</b> Justificou</span>
-      <span><b class="codigo v">V</b> Visitou</span>
+      <span><b class="codigo v">V</b> Cargo vago</span>
       <span><b class="codigo f">F</b> Faltou</span>
       <small>— significa não informado, não ausência. O Diretor Espiritual recebe J por padrão nas novas chamadas, mas pode ser alterado. Nos conselhos, a presença pode ser informada pelo cargo, mesmo sem oficial cadastrado. Para identificar alguém apresentado durante a reunião, utilize a observação do cargo.</small>
     </div>
@@ -200,7 +283,7 @@
       <div class="resumo">
         <div><b>{{totais.c}}</b><span>Compareceram</span></div>
         <div><b>{{totais.j}}</b><span>Justificaram</span></div>
-        <div><b>{{totais.v}}</b><span>Visitaram</span></div>
+        <div><b>{{totais.v}}</b><span>Cargos vagos</span></div>
         <div><b>{{totais.f}}</b><span>Faltaram</span></div>
         <div><b>{{totais.preenchidos}} / {{totais.total}}</b><span>Informações preenchidas</span></div>
       </div>

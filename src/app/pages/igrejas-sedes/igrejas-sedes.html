@@ -59,6 +59,7 @@
     </div>
     <div class="acoes">
       <button class="btn btn-outline-primary" type="button" [disabled]="pesquisando" (click)="pesquisarIgrejas()"><i class="bi bi-arrow-clockwise"></i> Atualizar pesquisa</button>
+      <button class="btn btn-outline-primary" type="button" [disabled]="pesquisando || !pesquisaExecutada || igrejasFiltradas.length === 0" (click)="imprimirIgrejas()"><i class="bi bi-printer"></i> Imprimir / PDF</button>
       <button class="btn btn-primary" type="button" [disabled]="pesquisando || salvando" (click)="iniciarNovaIgreja()"><i class="bi bi-plus-circle"></i> Nova Igreja</button>
     </div>
     @if (pesquisaExecutada && !pesquisando && filtroVinculoUnidade !== 'todos') {
@@ -87,8 +88,10 @@
               <th scope="col">Município</th>
               <th scope="col">Subdivisão Local</th>
               <th scope="col">Igreja / Paróquia / Sede (nome)</th>
+              <th scope="col">Distância ao Conselho (km)</th>
+              <th scope="col">Tempo até o Conselho</th>
               <th scope="col">Unidades vinculadas</th>
-              <th scope="col">Ação</th>
+              <th scope="col" class="coluna-acao-igreja">Ações</th>
             </tr>
           </thead>
           <tbody>
@@ -100,6 +103,8 @@
                 <td>{{ igreja.municipioNome || 'Não informado' }}</td>
                 <td>{{ igreja.subdivisaoLocalNome || 'Não informada' }}</td>
                 <td><strong [class.text-danger]="totalUnidadesDaIgreja(igreja) === 0">{{ igreja.nome }}</strong></td>
+                <td [attr.title]="igreja.unidadeReferenciaConsulta ? 'Unidade de referência: ' + igreja.unidadeReferenciaConsulta : 'Informação cadastrada na igreja'">{{ formatarDistanciaConselho(distanciaDaUnidadeParaConsulta(igreja)) }}</td>
+                <td [attr.title]="igreja.unidadeReferenciaConsulta ? 'Unidade de referência: ' + igreja.unidadeReferenciaConsulta : 'Informação cadastrada na igreja'">{{ formatarHorasDistanciaConselho(horasDaUnidadeParaConsulta(igreja)) }}</td>
                 <td>
                   @if (totalUnidadesDaIgreja(igreja) === 0) {
                     <strong class="text-danger">0 — Sem unidade</strong>
@@ -107,14 +112,25 @@
                     {{ totalUnidadesDaIgreja(igreja) ?? 'Não informado' }}
                   }
                 </td>
-                <td>
-                  <button type="button" class="btn btn-sm btn-outline-primary"
-                    [disabled]="pesquisando || carregandoDetalhes || salvando"
-                    [attr.aria-label]="'Ver unidades vinculadas à igreja ' + igreja.nome"
-                    (click)="visualizarUnidadesDaIgreja(igreja.id)">
-                    <i class="bi bi-diagram-3" aria-hidden="true"></i>
-                    Ver unidades
-                  </button>
+                <td class="coluna-acao-igreja">
+                  <div class="acoes-igrejas-linha">
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                      [disabled]="pesquisando || salvando || (totalUnidadesDaIgreja(igreja) ?? 0) <= 0"
+                      [attr.title]="totalUnidadesDaIgreja(igreja) === 0 ? 'Nenhuma unidade vinculada' : (totalUnidadesDaIgreja(igreja) === null ? 'Quantidade de unidades não informada' : 'Abrir unidades vinculadas em uma janela')"
+                      [attr.aria-label]="'Ver unidades vinculadas à igreja ' + igreja.nome"
+                      (click)="visualizarUnidadesDaIgreja(igreja.id)">
+                      <i class="bi bi-diagram-3" aria-hidden="true"></i>
+                      Ver unidades
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary"
+                      [disabled]="pesquisando || salvando || carregandoDetalhes"
+                      [attr.aria-label]="'Editar cadastro da igreja ' + igreja.nome"
+                      title="Editar cadastro da igreja (mediante autorização)"
+                      (click)="editarIgrejaDaLista(igreja.id)">
+                      <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                      Editar
+                    </button>
+                  </div>
                 </td>
               </tr>
             }
@@ -123,14 +139,15 @@
       </div>
       <small class="aviso">
         Exibindo {{ igrejasFiltradas.length }} igreja(s), em ordem de País, UF, Município, Subdivisão Local e nome.
-        Linhas em vermelho indicam igrejas sem unidade vinculada. Clique em "Ver unidades" para consultar
-        os conselhos e praesidia vinculados à igreja selecionada, listados abaixo.
+        Linhas em vermelho indicam igrejas sem unidade vinculada. O botão "Ver unidades" fica
+        desabilitado sem vínculos e, quando disponível, abre a relação em uma janela.
+        Para consultar ou editar o cadastro de uma igreja, use o botão "Editar" da própria linha (conforme suas permissões).
       </small>
     }
   </section>
 
   @if (igrejaSelecionada || criando) {
-    <section class="painel">
+    <section #painelCadastroIgreja class="painel">
       <div class="titulo-painel">
         <div><h3><i class="bi bi-geo-alt"></i> {{ criando ? 'Nova Igreja/Paróquia/Sede' : igrejaSelecionada?.nome }}</h3><p>{{ criando ? 'Cadastro independente, mesmo sem Legião de Maria vinculada' : 'Cadastro da Igreja/Paróquia/Sede selecionada' }}</p></div>
         @if (podeEditar && !editando && !criando) { <button type="button" class="btn btn-primary" (click)="iniciarEdicao()"><i class="bi bi-pencil"></i> Editar Igreja/Sede</button> }
@@ -139,6 +156,8 @@
         <div class="detalhes">
           <div><strong>Responsável / Padre</strong><span>{{ igrejaSelecionada.padre || 'Não informado' }}</span></div>
           <div><strong>CEP / Código Postal</strong><span>{{ igrejaSelecionada.codigoPostal || 'Não informado' }}</span></div>
+          <div><strong>Distância até o Conselho</strong><span>{{ formatarDistanciaConselho(igrejaSelecionada.distanciaConselho) }}</span></div>
+          <div><strong>Tempo até o Conselho</strong><span>{{ formatarHorasDistanciaConselho(igrejaSelecionada.horasDistanciaConselho) }}</span></div>
           <div><strong>Logradouro</strong><span>{{ igrejaSelecionada.logradouro || 'Não informado' }}</span></div>
           <div><strong>Número</strong><span>{{ igrejaSelecionada.numeroLogradouro || 'Não informado' }}</span></div>
           <div><strong>Complemento</strong><span>{{ igrejaSelecionada.complemento || 'Não informado' }}</span></div>
@@ -168,6 +187,8 @@
             <div class="campo"><label>Complemento</label><input class="form-control" name="edComplemento" [(ngModel)]="formulario.complemento" /></div>
             <div class="campo"><label>Bairro / Distrito</label><input class="form-control" name="edBairro" [(ngModel)]="formulario.bairro" /></div>
             <div class="campo"><label>Padre / Responsável</label><input class="form-control" name="edPadre" [(ngModel)]="formulario.padre" /></div>
+            <div class="campo"><label for="edDistanciaConselho">Distância até o Conselho (km)</label><input id="edDistanciaConselho" class="form-control" name="edDistanciaConselho" type="number" step="0.01" min="0" max="9999999.99" placeholder="Ex.: 35,50" [(ngModel)]="formulario.distanciaConselho" /><small class="aviso">Distância em quilômetros, até duas casas decimais.</small></div>
+            <div class="campo"><label for="edHorasDistanciaConselho">Tempo de deslocamento até o Conselho (HH:MM)</label><input id="edHorasDistanciaConselho" class="form-control" name="edHorasDistanciaConselho" type="text" inputmode="numeric" maxlength="6" placeholder="Ex.: 01:30" pattern="[0-9]{1,3}:[0-5][0-9]" [(ngModel)]="formulario.horasDistanciaConselho" /><small class="aviso">Horas e minutos, como 01:30 para uma hora e meia.</small></div>
             <div class="campo"><label>Celular</label><input class="form-control" name="edCelular" [(ngModel)]="formulario.celular" /></div>
             <div class="campo"><label>Telefone</label><input class="form-control" name="edTelefone" [(ngModel)]="formulario.telefone" /></div>
             <div class="campo"><label>Telefone 2</label><input class="form-control" name="edTelefone2" [(ngModel)]="formulario.telefone2" /></div>
@@ -213,4 +234,100 @@
     </section>
     }
   }
+
+
+  <!-- Consulta rápida das unidades: a tabela principal permanece na posição original. -->
+  @if (igrejaModalUnidades) {
+    <div class="modal-unidades-fundo" (click)="fecharModalUnidades()">
+      <section
+        #janelaModalUnidades
+        class="modal-unidades-janela"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tituloModalUnidades"
+        aria-describedby="subtituloModalUnidades"
+        tabindex="-1"
+        (click)="$event.stopPropagation()"
+      >
+        <header class="modal-unidades-cabecalho">
+          <div class="modal-unidades-titulo">
+            <h3 id="tituloModalUnidades"><i class="bi bi-diagram-3" aria-hidden="true"></i> Unidades vinculadas</h3>
+            <p id="subtituloModalUnidades"><strong>{{ igrejaModalUnidades.nome }}</strong></p>
+            <small>
+              {{ igrejaModalUnidades.subdivisaoLocalNome || igrejaModalUnidades.municipioNome || 'Localidade não informada' }}
+              @if (igrejaModalUnidades.ufSigla) { — {{ igrejaModalUnidades.ufSigla }} }
+            </small>
+          </div>
+          <button type="button" class="modal-unidades-fechar" (click)="fecharModalUnidades()"
+                  aria-label="Fechar janela de unidades vinculadas" title="Fechar">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        </header>
+
+        <div class="modal-unidades-conteudo">
+          @if (carregandoUnidadesModal) {
+            <p class="modal-unidades-estado" role="status">
+              <i class="bi bi-hourglass-split" aria-hidden="true"></i> Carregando unidades vinculadas...
+            </p>
+          } @else if (erroUnidadesModal) {
+            <p class="erro" role="alert">{{ erroUnidadesModal }}</p>
+          } @else if (unidadesModal.length === 0) {
+            <p class="modal-unidades-estado">Não foram encontradas unidades vinculadas a esta igreja.</p>
+          } @else {
+            <div class="modal-unidades-tabela-scroll" role="region" aria-label="Relação de unidades vinculadas" tabindex="0">
+              <table class="table table-striped align-middle modal-unidades-tabela">
+                <thead>
+                  <tr>
+                    <th scope="col">Unidade legionária</th>
+                    <th scope="col">Conselho superior imediato</th>
+                    <th scope="col">Situação</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (unidade of unidadesModal; track unidade.id) {
+                    <tr>
+                      <td>
+                        <strong>{{ unidade.tipoNome }} {{ unidade.nome }}</strong>
+                        <div class="unidade-reuniao">
+                          <i class="bi bi-calendar-week" aria-hidden="true"></i>
+                          <span>
+                            <strong>Reunião:</strong>
+                            {{ unidade.diaReuniaoNome || 'Dia não informado' }}
+                            @if (unidade.horarioInicioReuniao) {
+                              — {{ unidade.horarioInicioReuniao }}
+                              @if (unidade.horarioFimReuniao) { às {{ unidade.horarioFimReuniao }} }
+                            } @else {
+                              — Horário não informado
+                            }
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        @if (unidade.unidadeSuperiorNome) {
+                          {{ unidade.unidadeSuperiorTipo || 'Conselho' }} {{ unidade.unidadeSuperiorNome }}
+                        } @else { — }
+                      </td>
+                      <td>{{ unidade.ativo ? unidade.statusAprovacao : 'INATIVA' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+
+        <footer class="modal-unidades-rodape">
+          <small>
+            @if (!carregandoUnidadesModal && !erroUnidadesModal) {
+              {{ unidadesModal.length }} unidade(s) vinculada(s)
+            }
+          </small>
+          <button type="button" class="btn btn-outline-secondary" (click)="fecharModalUnidades()">
+            Fechar
+          </button>
+        </footer>
+      </section>
+    </div>
+  }
+
 </div>

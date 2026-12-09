@@ -14,6 +14,7 @@ import {
   ResumoOficiais
 } from '../../models/oficial.model';
 import { OficialService } from '../../services/oficial.service';
+import { MensagemAniversarioService, type MensagemAniversarioUnidade, corpoMensagemAniversario, mensagemAssinada, ASSINATURA_ANIVERSARIO } from '../../services/mensagem-aniversario.service';
 import { type UnidadeOficialAcessivel } from '../../services/oficial.service';
 import { ToastService } from '../../services/toast.service';
 import { mensagemDeErro } from '../../services/usuario.service';
@@ -190,6 +191,68 @@ export class Oficiais implements OnInit {
     });
   }
 
+  /**
+   * Aceita +DDI (formato internacional) e números brasileiros antigos sem DDI.
+   * O DDI 55 é presumido somente quando há DDD + número (10 ou 11 dígitos).
+   * Para outros países, informe o código internacional com o sinal +.
+   */
+  private numeroInternacional(valor: string | null | undefined): string {
+    const bruto = String(valor ?? '').trim();
+    if (!bruto) return '';
+
+    let digitos = bruto.replace(/\D/g, '');
+    if (bruto.startsWith('00')) digitos = digitos.slice(2);
+    if (!bruto.startsWith('+') && !bruto.startsWith('00') &&
+        (digitos.length === 10 || digitos.length === 11)) {
+      digitos = `55${digitos}`;
+    }
+    return digitos ? `+${digitos}` : '';
+  }
+
+  private telefoneInternacionalValido(valor: string | null | undefined): boolean {
+    const numero = this.numeroInternacional(valor);
+    if (!numero) return true; // Campo opcional.
+    if (!/^\+[1-9]\d{7,14}$/.test(numero)) return false;
+    const digitos = numero.slice(1);
+    return !digitos.startsWith('55') || (digitos.length === 12 || digitos.length === 13);
+  }
+
+  /** Máscara brasileira +55 (DDD) NNNN-NNNN / NNNNN-NNNN; demais DDI: +dígitos. */
+  formatarTelefoneInternacional(valor: string | null | undefined): string {
+    const numero = this.numeroInternacional(valor);
+    if (!numero) return '';
+    const digitos = numero.slice(1).slice(0, 15);
+    if (!digitos.startsWith('55')) return `+${digitos}`;
+
+    const ddd = digitos.slice(2, 4);
+    const local = digitos.slice(4);
+    let exibicao = '+55';
+    if (ddd) exibicao += ` (${ddd}${ddd.length === 2 ? ')' : ''}`;
+    if (local) {
+      const primeiroBloco = local.startsWith('9') || local.length > 8 ? 5 : 4;
+      exibicao += ` ${local.slice(0, primeiroBloco)}`;
+      if (local.length > primeiroBloco) exibicao += `-${local.slice(primeiroBloco)}`;
+    }
+    return exibicao;
+  }
+
+  prepararTelefoneEdicao(tipo: 'celular' | 'telefone'): void {
+    if (!this.formularioEdicao) return;
+    if (!this.formularioEdicao[tipo]) this.formularioEdicao[tipo] = '+55';
+  }
+
+  aoAlterarTelefoneEdicao(tipo: 'celular' | 'telefone', valor: string): void {
+    if (!this.formularioEdicao) return;
+    this.formularioEdicao[tipo] = this.formatarTelefoneInternacional(valor);
+  }
+
+  aoSairTelefoneEdicao(tipo: 'celular' | 'telefone'): void {
+    if (!this.formularioEdicao) return;
+    if (['', '+', '+55'].includes(String(this.formularioEdicao[tipo] ?? '').trim())) {
+      this.formularioEdicao[tipo] = null;
+    }
+  }
+
   formularioEdicao: AtualizarOficial | null = null;
   carregandoEdicao = false;
   salvandoEdicao = false;
@@ -211,8 +274,26 @@ export class Oficiais implements OnInit {
       this.toastService.erro('Preencha nome, unidade, cargo e data de início.');
       return;
     }
+    for (const [rotulo, valor] of [
+      ['Celular', dados.celular],
+      ['Telefone', dados.telefone]
+    ] as const) {
+      if (!this.telefoneInternacionalValido(valor)) {
+        this.toastService.erro(
+          `${rotulo} inválido. Informe DDI, DDD e número, por exemplo +5561999878150.`
+        );
+        return;
+      }
+    }
+
+    // O formulário conserva a máscara; somente o payload usa E.164.
+    const payload: AtualizarOficial = {
+      ...dados,
+      celular: this.numeroInternacional(dados.celular) || null,
+      telefone: this.numeroInternacional(dados.telefone) || null
+    };
     this.salvandoEdicao = true;
-    this.oficialService.atualizar(this.oficialEditando.id, dados).pipe(
+    this.oficialService.atualizar(this.oficialEditando.id, payload).pipe(
       finalize(() => { this.salvandoEdicao = false; this.cdr.detectChanges(); })
     ).subscribe({
       next: () => {
@@ -247,14 +328,81 @@ export class Oficiais implements OnInit {
    */
   readonly templatePadrao =
     'Feliz anivers\u00E1rio, {nome}! \u{1F389}\n\n' +
-    'Em nome de toda a fam\u00EDlia legion\u00E1ria do(a) {unidade}, ' +
+    'Em nome de toda a fam\u00EDlia legion\u00E1ria da unidade {unidade}, ' +
     'desejamos a voc\u00EA um dia aben\u00E7oado e um novo ano ' +
     'de gra\u00E7as.\n\n' +
     'Que Nossa Senhora o(a) acompanhe sempre.\n\n' +
-    'Com carinho,\nLegi\u00E3o de Maria - SysLegioMariae';
+    'Com carinho, Salve Maria!\n\n' +
+    'SysLegiomariae - Sistema da Legi\u00E3o de Maria';
 
 
-  templateMensagem = this.templatePadrao;
+  /** Rascunho editável: o rodapé institucional nunca integra o textarea. */
+  templateMensagem = corpoMensagemAniversario(this.templatePadrao);
+  readonly assinaturaObrigatoria = ASSINATURA_ANIVERSARIO;
+  mensagensPorUnidade: Record<string, MensagemAniversarioUnidade> = {};
+  unidadeMensagemId = '';
+  carregandoMensagensUnidade = false;
+  private versaoMensagensUnidade = 0;
+  salvandoTemplate = false;
+
+  get unidadesComAniversariantes(): Array<{ id: string; nome: string; tipo: string }> {
+    const unidades = new Map<string, { id: string; nome: string; tipo: string }>();
+    for (const pessoa of this.aniversariantes) {
+      if (pessoa.unidadeId && !unidades.has(pessoa.unidadeId)) {
+        unidades.set(pessoa.unidadeId, {
+          id: pessoa.unidadeId, nome: pessoa.unidadeNome, tipo: pessoa.unidadeTipo
+        });
+      }
+    }
+    return [...unidades.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  }
+
+  get mensagemModeloSelecionada(): string {
+    return this.mensagensPorUnidade[this.unidadeMensagemId]?.mensagem || this.templatePadrao;
+  }
+
+  get podeEditarTemplate(): boolean {
+    return !this.carregandoMensagensUnidade && this.mensagensPorUnidade[this.unidadeMensagemId]?.podeEditar === true;
+  }
+
+  get pessoaPreviaMensagem(): Aniversariante | null {
+    const pessoas = this.aniversariantes.filter(p => p.unidadeId === this.unidadeMensagemId);
+    return pessoas.find(p => this.ehAniversarioHoje(p)) || pessoas[0] || null;
+  }
+
+  selecionarUnidadeMensagem(unidadeId: string): void {
+    if (this.salvandoTemplate) return;
+    this.unidadeMensagemId = unidadeId;
+    this.editandoTemplate = false;
+    this.templateMensagem = corpoMensagemAniversario(this.mensagemModeloSelecionada);
+  }
+
+  private carregarMensagensUnidade(): void {
+    const ids = this.unidadesComAniversariantes.map(u => u.id);
+    const versao = ++this.versaoMensagensUnidade;
+    const unidadeAnterior = this.unidadeMensagemId;
+    this.unidadeMensagemId = ids.includes(unidadeAnterior) ? unidadeAnterior : (ids[0] || '');
+    this.editandoTemplate = false;
+    this.templateMensagem = corpoMensagemAniversario(this.templatePadrao);
+    this.mensagensPorUnidade = {};
+    if (!ids.length) { this.carregandoMensagensUnidade = false; return; }
+    this.carregandoMensagensUnidade = true;
+    this.mensagemAniversarioService.listar(ids).pipe(
+      finalize(() => { if (versao === this.versaoMensagensUnidade) { this.carregandoMensagensUnidade = false; this.cdr.detectChanges(); } })
+    ).subscribe({
+      next: modelos => {
+        if (versao !== this.versaoMensagensUnidade) return;
+        this.mensagensPorUnidade = Object.fromEntries(modelos.map(x => [x.unidadeId, x]));
+        this.templateMensagem = corpoMensagemAniversario(this.mensagemModeloSelecionada);
+        this.cdr.detectChanges();
+      },
+      error: (erro: HttpErrorResponse) => {
+        if (versao === this.versaoMensagensUnidade) this.toastService.erro(
+          mensagemDeErro(erro, 'Não foi possível carregar a mensagem de aniversário das unidades.')
+        );
+      }
+    });
+  }
 
   /** Se falso, mostra a pre-visualizacao; se true, o campo de texto. */
   editandoTemplate = false;
@@ -276,6 +424,7 @@ export class Oficiais implements OnInit {
 
   constructor(
     private oficialService: OficialService,
+    private mensagemAniversarioService: MensagemAniversarioService,
     private cadastro: CadastroUnidadeService,
     private toastService: ToastService,
     private cdr: ChangeDetectorRef
@@ -430,9 +579,12 @@ export class Oficiais implements OnInit {
       .subscribe({
         next: (aniversariantes) => {
           this.aniversariantes = aniversariantes;
+          this.carregarMensagensUnidade();
         },
         error: (error: HttpErrorResponse) => {
           this.aniversariantes = [];
+          this.mensagensPorUnidade = {};
+          this.unidadeMensagemId = '';
 
           this.toastService.erro(
             mensagemDeErro(
@@ -538,17 +690,8 @@ export class Oficiais implements OnInit {
    * brasileiro sem c\u00F3digo de pa\u00EDs.
    */
   private normalizarTelefone(bruto: string | null): string {
-    const digitos = String(bruto ?? '').replace(/\D/g, '');
-
-    if (!digitos) {
-      return '';
-    }
-
-    if (digitos.length <= 11) {
-      return `55${digitos}`;
-    }
-
-    return digitos;
+    if (!bruto || !this.telefoneInternacionalValido(bruto)) return '';
+    return this.numeroInternacional(bruto).slice(1); // wa.me recebe somente dígitos.
   }
 
   /**
@@ -593,14 +736,23 @@ export class Oficiais implements OnInit {
   /** Troca as vari\u00E1veis do template pelos dados do oficial. */
   montarMensagem(pessoa: Aniversariante | null): string {
     if (!pessoa) {
-      return this.templateMensagem;
+      return mensagemAssinada(this.mensagemModeloSelecionada);
     }
 
-    return this.templateMensagem
+    // Exibir a natureza da unidade junto ao nome na previa e no WhatsApp.
+    // Exemplo: PRAESIDIUM NOSSA SENHORA DE LOURDES.
+    const tipoUnidade = (pessoa.unidadeTipo || '').trim();
+    const nomeUnidade = (pessoa.unidadeNome || '').trim();
+    const unidadeCompleta = tipoUnidade && !nomeUnidade.toLocaleUpperCase('pt-BR').startsWith(`${tipoUnidade.toLocaleUpperCase('pt-BR')} `)
+      ? `${tipoUnidade} ${nomeUnidade}`.trim()
+      : nomeUnidade || tipoUnidade;
+
+    const modelo = this.mensagensPorUnidade[pessoa.unidadeId]?.mensagem || this.templatePadrao;
+    return mensagemAssinada(modelo)
       .replace(/{nome}/g, pessoa.nomePreferido || pessoa.nome)
       .replace(/{nomeCompleto}/g, pessoa.nome)
       .replace(/{cargo}/g, pessoa.cargoNome)
-      .replace(/{unidade}/g, pessoa.unidadeNome)
+      .replace(/{unidade}/g, unidadeCompleta)
       .replace(/{idade}/g, String(pessoa.idadeCompleta))
       .replace(/{ano}/g, String(new Date().getFullYear()));
   }
@@ -638,28 +790,40 @@ export class Oficiais implements OnInit {
   }
 
   editarTemplate(): void {
+    if (!this.podeEditarTemplate) return;
+    this.templateMensagem = corpoMensagemAniversario(this.mensagemModeloSelecionada);
     this.editandoTemplate = true;
   }
 
-  /**
-   * Fecha a edicao voltando para a pre-visualizacao.
-   *
-   * Se o campo ficou vazio, restaura o padrao: uma mensagem em
-   * branco nao serve para nada e e facil acontecer sem perceber.
-   */
+  /** Salva no PostgreSQL o modelo compartilhado da unidade selecionada. */
   salvarTemplate(): void {
+    if (!this.podeEditarTemplate || !this.unidadeMensagemId || this.salvandoTemplate) return;
     if (!this.templateMensagem.trim()) {
-      this.templateMensagem = this.templatePadrao;
+      this.toastService.erro('Informe o texto da mensagem antes de salvar.');
+      return;
     }
-
-    this.editandoTemplate = false;
+    const unidadeId = this.unidadeMensagemId;
+    this.salvandoTemplate = true;
+    this.mensagemAniversarioService.salvar(unidadeId, this.templateMensagem).pipe(
+      finalize(() => { this.salvandoTemplate = false; this.cdr.detectChanges(); })
+    ).subscribe({
+      next: modelo => {
+        this.mensagensPorUnidade[modelo.unidadeId] = modelo;
+        this.editandoTemplate = false;
+        this.toastService.sucesso('Mensagem de aniversário salva para a unidade.');
+        this.cdr.detectChanges();
+      },
+      error: (erro: HttpErrorResponse) => this.toastService.erro(
+        mensagemDeErro(erro, 'Não foi possível salvar a mensagem da unidade.')
+      )
+    });
   }
 
   restaurarTemplate(): void {
-    this.templateMensagem = this.templatePadrao;
+    // Restaura o corpo padrão no editor; exige clicar em Salvar para persistir.
+    this.templateMensagem = corpoMensagemAniversario(this.templatePadrao);
   }
 
-  /** Insere uma vari\u00E1vel na posi\u00E7\u00E3o atual do cursor. */
   inserirVariavel(variavel: string): void {
     this.templateMensagem = `${this.templateMensagem} ${variavel}`;
   }
@@ -714,8 +878,8 @@ export class Oficiais implements OnInit {
           nome: dados.nome,
           nomePreferido: dados.nomePreferido,
           email: dados.email,
-          celular: dados.celular,
-          telefone: dados.telefone,
+          celular: dados.celular ? this.formatarTelefoneInternacional(dados.celular) : null,
+          telefone: dados.telefone ? this.formatarTelefoneInternacional(dados.telefone) : null,
           dataNascimento: dados.dataNascimento,
           dtOrdenacaoPresbiteral: dados.dtOrdenacaoPresbiteral,
           municipioId: dados.municipioId,

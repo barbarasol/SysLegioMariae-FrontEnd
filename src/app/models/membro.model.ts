@@ -39,6 +39,8 @@ export interface ResumoMembros {
   ativos: number;
   inativos: number;
   falecidos: number;
+  oficiaisAtivos: number;
+  auxiliares: number;
 }
 
 export interface FiltrosMembros {
@@ -124,9 +126,11 @@ export interface CatalogosMembro {
   categorias: CategoriaMembro[];
   cargos: CargoLegionario[];
   unidades: UnidadeCatalogo[];
+  unidadesFiltro?: UnidadeCatalogo[];
 }
 /** Cadastro completo, retornado pelo GET /membros/:id. */
 export interface MembroEdicao extends CriarMembroRequest {
+  somenteDadosPessoais?: boolean;
   id: string;
   pessoaId: string;
   vinculoId: string;
@@ -140,4 +144,21 @@ export interface MembroEdicao extends CriarMembroRequest {
   principal: boolean;
   unidadeId: string;
   categoriaCodigo: string;
+}
+
+/** Um membro por linha, mesmo quando exerce cargos em mais de uma unidade. */
+export interface AniversarianteMembro {
+  membroId: string;
+  nome: string;
+  nomePreferido: string | null;
+  celular: string | null;
+  telefone: string | null;
+  email: string | null;
+  unidadeId: string;
+  unidadeNome: string;
+  unidadeTipo: string;
+  cargoNome: string | null;
+  nascimentoDia: number;
+  nascimentoMes: number;
+  idade: number;
 }

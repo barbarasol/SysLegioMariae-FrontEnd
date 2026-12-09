@@ -51,7 +51,7 @@
       (click)="trocarAba('calendario')"
     >
       <i class="bi bi-calendar-heart"></i>
-      Calendário
+      Aniversariantes-WhatsApp
       <span class="aba-contador">{{ resumo.aniversariantesMes }}</span>
     </button>
   </div>
@@ -257,14 +257,14 @@
                     @if (oficial.celular) {
                       <span>
                         <i class="bi bi-phone"></i>
-                        {{ oficial.celular }}
+                        {{ formatarTelefoneInternacional(oficial.celular) }}
                       </span>
                     }
 
                     @if (oficial.telefone) {
                       <span>
                         <i class="bi bi-telephone"></i>
-                        {{ oficial.telefone }}
+                        {{ formatarTelefoneInternacional(oficial.telefone) }}
                       </span>
                     }
 
@@ -463,7 +463,7 @@
         <!-- Aniversariantes agrupados por dia -->
         @if (!carregandoAniversariantes) {
           <!-- Template da mensagem -->
-          @if(ehMesAtual &&aniversarianteDeHoje) {
+          @if (aniversariantes.length > 0) {
             <div class="template-card">
               <div class="template-header">
                 <i class="bi bi-chat-heart"></i>
@@ -485,24 +485,44 @@
                     Restaurar padr&atilde;o
                   </button>
 
-                  <button type="button" class="btn-concluir" (click)="salvarTemplate()">
+                  <button type="button" class="btn-concluir" (click)="salvarTemplate()" [disabled]="salvandoTemplate">
                     <i class="bi bi-check-lg"></i>
-                    Concluir
+                    Salvar na unidade
                   </button>
                 } @else {
+                  @if (podeEditarTemplate) {
                   <button type="button" class="btn-editar-template" (click)="editarTemplate()">
                     <i class="bi bi-pencil"></i>
                     Editar
                   </button>
+                  }
+                }
+              </div>
+
+              <div class="filter-field" style="padding: 12px 16px 4px">
+                <label for="modelo-unidade-oficiais">Mensagem compartilhada da unidade</label>
+                <select id="modelo-unidade-oficiais" class="form-select"
+                  [ngModel]="unidadeMensagemId" (ngModelChange)="selecionarUnidadeMensagem($event)"
+                  [disabled]="carregandoMensagensUnidade || salvandoTemplate || editandoTemplate">
+                  @for (unidade of unidadesComAniversariantes; track unidade.id) {
+                    <option [value]="unidade.id">{{ unidade.tipo }} {{ unidade.nome }}</option>
+                  }
+                </select>
+                @if (!podeEditarTemplate && !carregandoMensagensUnidade) {
+                  <small>Consulta permitida; a alteração exige permissão de edição nesta unidade.</small>
                 }
               </div>
 
               @if (!editandoTemplate) {
                 <div class="template-preview">
-                  {{ previaMensagem(aniversariantes[0] ?? null) }}
+                  {{ previaMensagem(pessoaPreviaMensagem) }}
                 </div>
               } @else {
-                <textarea class="template-textarea" rows="5" [(ngModel)]="templateMensagem"></textarea>
+                <textarea class="template-textarea" rows="5" [(ngModel)]="templateMensagem" maxlength="10000"></textarea>
+                <div class="template-preview" style="margin-top:8px; white-space:pre-line">
+                  Assinatura institucional obrigatória (não editável):
+                  <strong>{{ assinaturaObrigatoria }}</strong>
+                </div>
 
                 <div class="template-variaveis">
                   @for (v of variaveisTemplate; track v) {
@@ -544,10 +564,10 @@
                   <span class="aniversario-contato">
                     @if (pessoa.celular) {
                       <i class="bi bi-phone"></i>
-                      {{ pessoa.celular }}
+                      {{ formatarTelefoneInternacional(pessoa.celular) }}
                     } @else if (pessoa.telefone) {
                       <i class="bi bi-telephone"></i>
-                      {{ pessoa.telefone }}
+                      {{ formatarTelefoneInternacional(pessoa.telefone) }}
                     } @else if (pessoa.email) {
                       <i class="bi bi-envelope"></i>
                       {{ pessoa.email }}
@@ -582,68 +602,7 @@
           }
         }
         
-        <!-- Template da mensagem: somente após o carregamento -->
-        @if (!carregandoAniversariantes && aniversarianteDeHoje) {
-          <div class="template-card">
-            <div class="template-header">
-              <i class="bi bi-chat-heart"></i>
 
-              <div>
-                <h4>Mensagem de parabéns</h4>
-
-                <p>
-                  @if (editandoTemplate) {
-                    Use as variáveis abaixo. Elas são trocadas
-                    pelos dados de cada oficial no momento do envio.
-                  } @else {
-                    Esta é a mensagem que será enviada, já
-                    com os dados de cada oficial.
-                  }
-                </p>
-              </div>
-
-              @if (editandoTemplate) {
-                <button
-                  type="button"
-                  class="btn-restaurar"
-                  (click)="restaurarTemplate()"
-                >
-                  Restaurar padrão
-                </button>
-
-                <button
-                  type="button"
-                  class="btn-concluir"
-                  (click)="salvarTemplate()"
-                >
-                  <i class="bi bi-check-lg"></i>
-                  Concluir
-                </button>
-              } @else {
-                <button
-                  type="button"
-                  class="btn-editar-template"
-                  (click)="editarTemplate()"
-                >
-                  <i class="bi bi-pencil"></i>
-                  Editar
-                </button>
-              }
-            </div>
-
-            @if (!editandoTemplate) {
-              <div class="template-preview">
-                {{ previaMensagem(aniversarianteDeHoje) }}
-              </div>
-            } @else {
-              <textarea
-                class="template-textarea"
-                rows="5"
-                [(ngModel)]="templateMensagem"
-              ></textarea>
-            }
-          </div>
-        }
 
       </div>
 
@@ -665,8 +624,24 @@
           <label>Nome completo <input class="form-control" [(ngModel)]="formularioEdicao.nome" maxlength="255" /></label>
           <label>Nome preferido <input class="form-control" [(ngModel)]="formularioEdicao.nomePreferido" /></label>
           <label>E-mail <input class="form-control" type="email" [(ngModel)]="formularioEdicao.email" /></label>
-          <label>Celular <input class="form-control" [(ngModel)]="formularioEdicao.celular" /></label>
-          <label>Telefone <input class="form-control" [(ngModel)]="formularioEdicao.telefone" /></label>
+          <label>Celular
+            <input class="form-control" type="tel" inputmode="tel" autocomplete="tel"
+              placeholder="+55 (61) 99987-8150" maxlength="25"
+              [ngModel]="formularioEdicao.celular"
+              (ngModelChange)="aoAlterarTelefoneEdicao('celular', $event)"
+              (focus)="prepararTelefoneEdicao('celular')"
+              (blur)="aoSairTelefoneEdicao('celular')" />
+            <small class="modal-oficial-info">DDI + DDD + número. Ex.: +5561999878150.</small>
+          </label>
+          <label>Telefone
+            <input class="form-control" type="tel" inputmode="tel" autocomplete="tel-national"
+              placeholder="+55 (61) 3456-7890" maxlength="25"
+              [ngModel]="formularioEdicao.telefone"
+              (ngModelChange)="aoAlterarTelefoneEdicao('telefone', $event)"
+              (focus)="prepararTelefoneEdicao('telefone')"
+              (blur)="aoSairTelefoneEdicao('telefone')" />
+            <small class="modal-oficial-info">Aceita também outros códigos internacionais.</small>
+          </label>
           <label>Data de nascimento <input class="form-control" type="date" [(ngModel)]="formularioEdicao.dataNascimento" /></label>
           @if (diretorEspiritualEdicao) {
             <label>Data de ordenação presbiteral <input class="form-control" type="date" [(ngModel)]="formularioEdicao.dtOrdenacaoPresbiteral" /></label>
@@ -741,7 +716,7 @@
           <div><strong>RG:</strong> {{ oficialExcluindo.rg || '—' }}</div>
           <div><strong>Nascimento:</strong> {{ oficialExcluindo.dataNascimento || '—' }}</div>
           <div><strong>E-mail:</strong> {{ oficialExcluindo.email || '—' }}</div>
-          <div><strong>Celular:</strong> {{ oficialExcluindo.celular || '—' }}</div>
+          <div><strong>Celular:</strong> {{ oficialExcluindo.celular ? formatarTelefoneInternacional(oficialExcluindo.celular) : '—' }}</div>
           <div><strong>Cargo:</strong> {{ oficialExcluindo.cargoNome }}</div>
           <div><strong>Unidade:</strong> {{ oficialExcluindo.unidadeNome }}</div>
           <div><strong>Mandato:</strong> {{ oficialExcluindo.dataInicio }} a {{ oficialExcluindo.dataFim || 'sem data final' }}</div>

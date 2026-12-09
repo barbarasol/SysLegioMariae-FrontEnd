@@ -63,3 +63,115 @@
   background-color: #9b292f;
   border-color: #9b292f;
 }
+
+
+/* Janela de unidades vinculadas: fixa na viewport, sem rolar a página até o cadastro. */
+.modal-unidades-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 2100;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+  background: rgba(13, 22, 36, .65);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.modal-unidades-janela {
+  width: min(940px, 100%);
+  max-height: min(88vh, 840px);
+  max-height: min(88dvh, 840px);
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bs-body-bg, #fff);
+  color: var(--bs-body-color, #222);
+  border: 1px solid var(--bs-border-color, #dbe2ea);
+  border-radius: 12px;
+  box-shadow: 0 20px 55px rgba(0, 0, 0, .25);
+  overflow: hidden;
+}
+.modal-unidades-janela:focus { outline: none; }
+.modal-unidades-cabecalho {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 20px 22px 16px;
+  border-bottom: 1px solid var(--bs-border-color, #dbe2ea);
+}
+.modal-unidades-titulo { min-width: 0; overflow-wrap: anywhere; }
+.modal-unidades-titulo h3 { margin: 0 0 7px; font-size: 1.2rem; font-weight: 700; }
+.modal-unidades-titulo h3 i { margin-right: 6px; }
+.modal-unidades-titulo p { margin: 0 0 5px; }
+.modal-unidades-titulo small { color: var(--bs-secondary-color, #64748b); }
+.modal-unidades-fechar {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--bs-border-color, #dbe2ea);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.modal-unidades-fechar:hover { background: var(--bs-secondary-bg, #f1f5f9); }
+.modal-unidades-conteudo { padding: 16px 22px; min-height: 0; overflow-y: auto; flex: 1 1 auto; }
+.modal-unidades-estado { margin: 18px 0; text-align: center; color: var(--bs-secondary-color, #64748b); }
+.modal-unidades-tabela-scroll { width: 100%; overflow-x: auto; }
+.modal-unidades-tabela { min-width: 650px; width: 100%; margin-bottom: 0; }
+.modal-unidades-tabela th { white-space: nowrap; }
+.modal-unidades-tabela td { white-space: normal; vertical-align: middle; }
+.modal-unidades-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--bs-border-color, #dbe2ea);
+}
+.modal-unidades-rodape small { color: var(--bs-secondary-color, #64748b); }
+@media (max-width: 600px) {
+  .modal-unidades-fundo { padding: 8px; }
+  .modal-unidades-cabecalho, .modal-unidades-conteudo { padding: 14px; }
+  .modal-unidades-rodape { padding: 10px 14px; }
+  .modal-unidades-titulo h3 { font-size: 1.05rem; }
+}
+
+/* Colunas de distancia, tempo e acoes em uma consulta que pode envolver varias localidades. */
+.tabela-igrejas .table { min-width: 1180px; }
+.tabela-igrejas .table th:nth-child(6),
+.tabela-igrejas .table th:nth-child(7),
+.tabela-igrejas .table td:nth-child(6),
+.tabela-igrejas .table td:nth-child(7) { white-space: nowrap; }
+
+/* Ações fixas e acessíveis, mesmo quando a tabela de consulta rola horizontalmente. */
+.tabela-igrejas .coluna-acao-igreja {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  min-width: 230px;
+  background-color: var(--bs-body-bg, #fff);
+  box-shadow: -7px 0 12px -12px rgba(0, 0, 0, .5);
+}
+.tabela-igrejas thead .coluna-acao-igreja { z-index: 2; }
+.tabela-igrejas .table-striped tbody tr:nth-of-type(odd) > .coluna-acao-igreja {
+  background-color: var(--bs-tertiary-bg, #f8f9fa);
+}
+.tabela-igrejas tbody tr.table-danger > .coluna-acao-igreja {
+  background-color: var(--bs-danger-bg-subtle, #f8d7da);
+}
+.acoes-igrejas-linha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-start;
+}
+.acoes-igrejas-linha .btn { white-space: nowrap; }
+@media (max-width: 700px) {
+  .tabela-igrejas .coluna-acao-igreja { min-width: 120px; }
+  .acoes-igrejas-linha { flex-direction: column; align-items: stretch; }
+}

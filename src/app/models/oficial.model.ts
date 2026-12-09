@@ -40,6 +40,7 @@ export interface Oficial {
 
 export interface Aniversariante {
   oficialId: string;
+  unidadeId: string;
   nome: string;
   nomePreferido: string | null;
   celular: string | null;

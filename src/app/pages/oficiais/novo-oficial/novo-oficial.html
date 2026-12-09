@@ -221,18 +221,32 @@
             <div>
               <label>Celular</label>
               <input
-                type="text"
+                type="tel"
                 class="form-control"
-                [(ngModel)]="dados.pessoaCelular"
+                inputmode="tel"
+                autocomplete="tel"
+                maxlength="24"
+                placeholder="+55 (61) 99987-8150"
+                [ngModel]="dados.pessoaCelular"
+                (ngModelChange)="aoAlterarTelefone('celular', $event)"
+                (focus)="prepararTelefone('celular')"
+                (blur)="aoSairTelefone('celular')"
               />
             </div>
 
             <div>
               <label>Telefone</label>
               <input
-                type="text"
+                type="tel"
                 class="form-control"
-                [(ngModel)]="dados.pessoaTelefone"
+                inputmode="tel"
+                autocomplete="tel"
+                maxlength="24"
+                placeholder="+55 (61) 3456-7890"
+                [ngModel]="dados.pessoaTelefone"
+                (ngModelChange)="aoAlterarTelefone('telefone', $event)"
+                (focus)="prepararTelefone('telefone')"
+                (blur)="aoSairTelefone('telefone')"
               />
             </div>
           </div>
@@ -416,7 +430,8 @@
             <input
               type="date"
               class="form-control"
-              [(ngModel)]="dados.dataInicio"
+              [ngModel]="dados.dataInicio"
+              (ngModelChange)="aoAlterarInicioMandato($event)"
             />
           </div>
 
@@ -425,8 +440,10 @@
             <input
               type="date"
               class="form-control"
+              [min]="dados.dataInicio || null"
               [(ngModel)]="dados.dataFim"
             />
+            <small class="campo-ajuda">Preenchido automaticamente com mais 3 anos; pode ser alterado.</small>
           </div>
         </div>
       </div>
@@ -493,6 +510,11 @@
           <div class="review-linha">
             <span>In&iacute;cio do mandato</span>
             <strong>{{ dados.dataInicio }}</strong>
+          </div>
+
+          <div class="review-linha">
+            <span>Fim do mandato</span>
+            <strong>{{ dados.dataFim || 'Não informado' }}</strong>
           </div>
 
           @if (dados.justificativa) {

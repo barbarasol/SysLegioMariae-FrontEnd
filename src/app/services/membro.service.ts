@@ -9,7 +9,8 @@ import {
   MembroCriadoResponse,
   MembroListado,
   MembroEdicao,
-  ResumoMembros
+  ResumoMembros,
+  AniversarianteMembro
 } from '../models/membro.model';
 
 @Injectable({
@@ -18,6 +19,25 @@ import {
 export class MembroService {
 
   constructor(private http: HttpClient) {}
+
+  /** Consulta todo o mês, um dia ou um intervalo de dias do mesmo mês. */
+  aniversariantes(
+    unidadeId: string,
+    mes: number,
+    dia?: number | null,
+    diaInicio?: number | null,
+    diaFim?: number | null
+  ): Observable<AniversarianteMembro[]> {
+    let params = new HttpParams().set('unidadeId', unidadeId).set('mes', String(mes));
+    if (dia !== null && dia !== undefined) params = params.set('dia', String(dia));
+    if (diaInicio !== null && diaInicio !== undefined && diaFim !== null && diaFim !== undefined) {
+      params = params.set('diaInicio', String(diaInicio)).set('diaFim', String(diaFim));
+    }
+    return this.http.get<AniversarianteMembro[]>(
+      `${environment.apiUrl}/membros/aniversariantes`, { params, withCredentials: true }
+    );
+  }
+
 
   listar(
     filtros: FiltrosMembros = {}

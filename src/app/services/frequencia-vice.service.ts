@@ -26,11 +26,27 @@ export interface ChamadaVice {
   unidadeId: string; dataReuniao: string; numeroChamada: number;
   situacao: EstadoVice; observacao: string; versao: number;
   atualizadoEm: string | null; responsavel: string | null;
+  /** Nome do vice-presidente vigente da unidade (retornado pelo Backend). */
+  vicePresidenteAtivo: string | null;
   concluidaEm: string | null;
   modo: 'CARGOS' | 'MEMBROS';
   membros: MembroVice[];
   linhas: LinhaVice[];
 }
+/** Cabecalho de uma chamada ja gravada no ano. */
+export interface ResumoChamadaVice {
+  id: string;
+  unidadeId: string;
+  unidadeNome: string;
+  unidadeTipo: string;
+  dataReuniao: string;
+  numeroChamada: number;
+  situacao: 'RASCUNHO' | 'CONCLUIDA';
+  versao: number;
+  atualizadoEm: string;
+  responsavel: string | null;
+}
+
 export interface RegistroVice {
   unidadeId: string; cargoId: string; situacao: SituacaoVice;
   observacao: string;
@@ -52,6 +68,14 @@ export class FrequenciaViceService {
   unidades(): Observable<UnidadeVice[]> {
     return this.http.get<UnidadeVice[]>(`${this.base}/unidades`, { withCredentials:true });
   }
+  /** Listagem das chamadas do ano, limitada no Backend as unidades autorizadas. */
+  historico(ano: number): Observable<ResumoChamadaVice[]> {
+    const params = new HttpParams().set('ano', String(ano));
+    return this.http.get<ResumoChamadaVice[]>(`${this.base}/historico`, {
+      params, withCredentials: true
+    });
+  }
+
   chamada(unidadeId: string, dataReuniao: string): Observable<ChamadaVice> {
     const params = new HttpParams().set('unidadeId',unidadeId).set('dataReuniao',dataReuniao);
     return this.http.get<ChamadaVice>(`${this.base}/chamada`, { params, withCredentials:true });

@@ -115,6 +115,12 @@
     </div>
 
     <div class="d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-outline-primary aniversario-atalho"
+        (click)="abrirAba(abaAtual === 'ANIVERSARIANTES' ? 'MEMBROS' : 'ANIVERSARIANTES')"
+        [attr.aria-pressed]="abaAtual === 'ANIVERSARIANTES'">
+        <i [class]="abaAtual === 'ANIVERSARIANTES' ? 'bi bi-people' : 'bi bi-gift'"></i>
+        {{ abaAtual === 'ANIVERSARIANTES' ? 'Voltar aos membros' : 'Aniversariantes' }}
+      </button>
       <button type="button" class="btn btn-outline-primary" (click)="alternarPendentes()"
         [attr.aria-expanded]="mostrandoPendentes" [disabled]="catalogos.unidades.length === 0">
         <i class="bi bi-person-check"></i>
@@ -130,6 +136,317 @@
     </div>
   </div>
 
+
+  @if (abaAtual === 'ANIVERSARIANTES') {
+    <nav class="aniver-opcoes" aria-label="Opções de aniversariantes">
+      <button type="button" class="aniver-opcao" [class.ativa]="subabaAniversariantes === 'LISTAGEM'"
+        [attr.aria-pressed]="subabaAniversariantes === 'LISTAGEM'"
+        (click)="abrirSubabaAniversario('LISTAGEM')">
+        <i class="bi bi-list-ul"></i> Listagem
+      </button>
+      <button type="button" class="aniver-opcao" [class.ativa]="subabaAniversariantes === 'WHATSAPP'"
+        [attr.aria-pressed]="subabaAniversariantes === 'WHATSAPP'"
+        (click)="abrirSubabaAniversario('WHATSAPP')">
+        <i class="bi bi-whatsapp"></i> WhatsApp
+      </button>
+    </nav>
+    @if (subabaAniversariantes === 'LISTAGEM') {
+      <section class="filter-card" aria-label="Consulta de aniversariantes">
+        <div class="card-title"><i class="bi bi-gift"></i> Aniversariantes da Legião de Maria</div>
+        <p class="aniversario-orientacao">Selecione a unidade para consultar. Nos Conselhos superiores,
+          a busca inclui as unidades filiadas em todos os níveis da hierarquia.</p>
+        <div class="filters-grid">
+          <div class="filter-field aniversarios-unidade">
+            <label for="aniver-unidade">Unidade *</label>
+            <select id="aniver-unidade" class="form-select" [(ngModel)]="unidadeAniversarioId"
+              (ngModelChange)="alterarUnidadeAniversario()">
+              <option value="">Selecione a unidade</option>
+              @for (u of unidadesConsulta; track u.id) {
+                <option [value]="u.id">{{u.tipo}} {{u.nome}} — {{u.cidade || '' }} {{u.estadoRegiao || ''}}</option>
+              }
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="aniver-mes">Mês *</label>
+            <select id="aniver-mes" class="form-select" [(ngModel)]="mesAniversario"
+              (ngModelChange)="alterarMesAniversario()">
+              @for (mes of mesesAniversario; track mes; let i = $index) {
+                <option [ngValue]="i + 1">{{mes}}</option>
+              }
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="aniver-modo">Consultar aniversariantes de</label>
+            <select id="aniver-modo" class="form-select" [(ngModel)]="modoFiltroAniversario"
+              (ngModelChange)="alterarModoAniversario()">
+              <option value="MES">Todo o mês</option>
+              <option value="DIA">Um dia específico</option>
+              <option value="PERIODO">Período no mês (ex.: semana)</option>
+            </select>
+          </div>
+          @if (modoFiltroAniversario === 'DIA') {
+            <div class="filter-field">
+              <label for="aniver-dia">Dia do aniversário *</label>
+              <select id="aniver-dia" class="form-select" [(ngModel)]="diaAniversario"
+                (ngModelChange)="alterarUnidadeAniversario()">
+                <option value="">Selecione o dia</option>
+                @for (dia of diasValidosAniversario; track dia) {
+                  <option [value]="dia">{{dia < 10 ? '0' + dia : dia}}</option>
+                }
+              </select>
+            </div>
+          } @else if (modoFiltroAniversario === 'PERIODO') {
+            <div class="filter-field">
+              <label for="aniver-dia-inicio">Dia inicial *</label>
+              <select id="aniver-dia-inicio" class="form-select" [(ngModel)]="diaInicioAniversario"
+                (ngModelChange)="alterarUnidadeAniversario()">
+                @for (dia of diasValidosAniversario; track dia) {
+                  <option [value]="dia">{{dia < 10 ? '0' + dia : dia}}</option>
+                }
+              </select>
+            </div>
+            <div class="filter-field">
+              <label for="aniver-dia-fim">Dia final *</label>
+              <select id="aniver-dia-fim" class="form-select" [(ngModel)]="diaFimAniversario"
+                (ngModelChange)="alterarUnidadeAniversario()">
+                @for (dia of diasValidosAniversario; track dia) {
+                  <option [value]="dia">{{dia < 10 ? '0' + dia : dia}}</option>
+                }
+              </select>
+            </div>
+            <p class="aniversario-orientacao aniversarios-unidade">O período deve começar e terminar no mesmo mês. Para consultar uma semana, escolha os dias inicial e final.</p>
+          }
+
+        </div>
+        <div class="filter-actions">
+          <button type="button" class="btn btn-primary" (click)="consultarAniversariantes()"
+            [disabled]="!unidadeAniversarioId || carregandoAniversariantes">
+            <i class="bi bi-search"></i> {{carregandoAniversariantes?'Consultando...':'Filtrar'}}
+          </button>
+        </div>
+        @if (erroAniversariantes) {<div class="alert alert-danger mt-3" role="alert">{{erroAniversariantes}}</div>}
+      </section>
+
+      @if (pesquisaAniversariosRealizada) {
+        <section class="table-card" aria-label="Resultado dos aniversariantes">
+          <div class="aniversario-barra">
+            <div class="card-title mb-0">Aniversariantes ({{aniversariantes.length}})</div>
+            <div class="aniversario-acoes">
+              <button type="button" class="btn btn-primary" (click)="copiarAniversariantes()"
+                [disabled]="aniversariantesSelecionados.length===0">
+                <i class="bi bi-clipboard"></i> Copiar selecionados
+              </button>
+              <button type="button" class="btn btn-outline-primary" (click)="imprimirAniversariantes()"
+                [disabled]="aniversariantesSelecionados.length===0">
+                <i class="bi bi-printer"></i> Impressão / PDF
+              </button>
+            </div>
+          </div>
+          @if (aniversariantes.length===0) {
+            <p class="aniversario-orientacao">Nenhum aniversariante encontrado no período para esta unidade.</p>
+          } @else {
+            <div class="aniversario-tabela-scroll">
+              <table class="table aniversario-tabela">
+                <thead><tr>
+                  <th class="aniversario-selecao"><input type="checkbox" aria-label="Selecionar todos os aniversariantes"
+                    [checked]="todosAniversariantesSelecionados"
+                    (change)="selecionarTodosAniversariantes($any($event.target).checked)" /></th>
+                  <th>Legionário / Aniversário</th><th>Celular / WhatsApp</th><th>E-mail</th>
+                  <th>Unidade</th><th>Cargo</th><th>Idade</th>
+                  @if (exibirColunaDiaAniversario) { <th>Aniversário</th> }
+                </tr></thead>
+                <tbody>
+                  @for (m of aniversariantes; track m.membroId) {
+                    <tr>
+                      <td><input type="checkbox" [attr.aria-label]="'Selecionar '+m.nome"
+                        [checked]="selecionadosAniversariantes.has(m.membroId)"
+                        (change)="selecionarAniversariante(m.membroId,$any($event.target).checked)" /></td>
+                      <td><strong>{{m.nome}}</strong>
+                        @if (!exibirColunaDiaAniversario) {
+                          <small>{{m.nascimentoDia < 10 ? '0' : ''}}{{m.nascimentoDia}}/{{m.nascimentoMes < 10 ? '0' : ''}}{{m.nascimentoMes}}</small>
+                        }
+                      </td>
+                      <td>{{m.celular || '—'}}
+                        @if (linkWhatsApp(m.celular); as whatsapp) {
+                          <a [href]="whatsapp" target="_blank" rel="noopener noreferrer" class="aniversario-zap"
+                             [attr.aria-label]="'Abrir WhatsApp de '+m.nome" title="Abrir conversa no WhatsApp">
+                            <i class="bi bi-whatsapp"></i>
+                          </a>
+                        }
+                      </td>
+                      <td>{{m.email || '—'}}</td>
+                      <td>{{m.unidadeTipo}} {{m.unidadeNome}}</td>
+                      <td>{{m.cargoNome || '—'}}</td>
+                      <td>{{m.idade}}</td>
+                      @if (exibirColunaDiaAniversario) {
+                        <td>{{m.nascimentoDia < 10 ? '0' : ''}}{{m.nascimentoDia}}/{{mesesAniversario[m.nascimentoMes-1]}}</td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="aniversario-orientacao mt-2">Na cópia e na impressão serão incluídos nome, cargo e unidade e, quando houver período, a data do aniversário.
+              Celular, e-mail e idade serão omitidos.</p>
+          }
+        </section>
+      }
+    } @else {
+      <section class="filter-card" aria-label="Filtro de aniversariantes para WhatsApp">
+        <div class="card-title"><i class="bi bi-chat-heart"></i> Aniversariantes — WhatsApp</div>
+        <p class="aniversario-orientacao">Consulte os aniversariantes de todo o mês da unidade selecionada e de suas filiadas. O envio de parabéns é liberado somente no dia do aniversário.</p>
+        <div class="filters-grid">
+          <div class="filter-field aniversarios-unidade">
+            <label for="aniver-unidade-whatsapp">Unidade *</label>
+            <select id="aniver-unidade-whatsapp" class="form-select"
+              [(ngModel)]="unidadeAniversarioId" (ngModelChange)="alterarUnidadeAniversario()">
+              <option value="">Selecione a unidade</option>
+              @for (u of unidadesConsulta; track u.id) {
+                <option [value]="u.id">{{u.tipo}} {{u.nome}} — {{u.cidade || '' }} {{u.estadoRegiao || ''}}</option>
+              }
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="aniver-mes-whatsapp">Mês *</label>
+            <select id="aniver-mes-whatsapp" class="form-select" [(ngModel)]="mesAniversario"
+              (ngModelChange)="alterarMesAniversario()">
+              @for (mes of mesesAniversario; track mes; let i = $index) {
+                <option [ngValue]="i + 1">{{mes}}</option>
+              }
+            </select>
+          </div>
+        </div>
+        <div class="filter-actions">
+          <button class="btn btn-primary" type="button" (click)="consultarWhatsApp()"
+            [disabled]="!unidadeAniversarioId || carregandoWhatsApp">
+            <i class="bi bi-search"></i> {{ carregandoWhatsApp ? 'Consultando...' : 'Filtrar' }}
+          </button>
+        </div>
+        @if (erroWhatsApp) {
+          <div class="alert alert-danger mt-3" role="alert">{{erroWhatsApp}}</div>
+        }
+      </section>
+
+      @if (pesquisaWhatsAppRealizada) {
+        <div class="aniver-calendario-grid">
+          <section class="aniver-calendar-card" aria-label="Calendário do mês">
+            <div class="card-title">{{ nomeMesWhatsApp }}</div>
+            <div class="aniver-mes-grade">
+              <div class="aniver-dia-semana">DOM</div>
+              <div class="aniver-dia-semana">SEG</div>
+              <div class="aniver-dia-semana">TER</div>
+              <div class="aniver-dia-semana">QUA</div>
+              <div class="aniver-dia-semana">QUI</div>
+              <div class="aniver-dia-semana">SEX</div>
+              <div class="aniver-dia-semana">SÁB</div>
+              @for (semana of gradeMesWhatsApp; track $index) {
+                @for (dia of semana; track $index) {
+                  @if (dia === null) {
+                    <div class="aniver-dia-celula vazia"></div>
+                  } @else {
+                    <div class="aniver-dia-celula" [class.com-aniversario]="diasComAniversarioWhatsApp.has(dia)"
+                      [class.hoje]="ehHojeWhatsApp(dia)">
+                      <span class="aniver-dia-numero">{{dia}}</span>
+                      @if (diasComAniversarioWhatsApp.has(dia)) {
+                        <span class="aniver-dia-marca"></span>
+                      }
+                    </div>
+                  }
+                }
+              }
+            </div>
+          </section>
+
+          <section class="aniver-lista-card" aria-label="Aniversariantes e mensagens WhatsApp">
+            <div class="card-title">Aniversariantes de {{nomeMesWhatsApp}}
+              <span class="contador">({{aniversariantesWhatsApp.length}})</span>
+            </div>
+            @if (aniversariantesWhatsApp.length === 0) {
+              <p class="aniversario-orientacao">Nenhum aniversariante encontrado neste mês para a unidade selecionada.</p>
+            }
+
+            @if (aniversariantesWhatsApp.length > 0) {
+              <div class="aniver-template-card">
+                <div class="aniver-template-header">
+                  <i class="bi bi-chat-heart"></i>
+                  <div>
+                    <h4>Mensagem de parabéns</h4>
+                    <p>Prévia personalizada para cada legionário; o envio abrirá o WhatsApp.</p>
+                  </div>
+                  @if (editandoMensagemWhatsApp) {
+                    <button type="button" class="aniver-btn-restaurar" (click)="restaurarMensagemAniversarioWhatsApp()">Restaurar padrão</button>
+                    <button type="button" class="aniver-btn-concluir" (click)="salvarMensagemAniversarioWhatsApp()" [disabled]="salvandoMensagemWhatsApp">Salvar na unidade</button>
+                  } @else if (podeEditarModeloWhatsApp) {
+                    <button type="button" class="aniver-btn-editar" (click)="editarMensagemAniversarioWhatsApp()"><i class="bi bi-pencil"></i> Editar</button>
+                  }
+                </div>
+                <div class="filter-field" style="padding: 12px 14px 4px">
+                  <label for="modelo-unidade-membros">Mensagem compartilhada da unidade</label>
+                  <select id="modelo-unidade-membros" class="form-select"
+                    [ngModel]="unidadeModeloWhatsAppId" (ngModelChange)="selecionarUnidadeModeloWhatsApp($event)"
+                    [disabled]="carregandoModelosWhatsApp || salvandoMensagemWhatsApp || editandoMensagemWhatsApp">
+                    @for (unidade of unidadesComAniversarioWhatsApp; track unidade.id) {
+                      <option [value]="unidade.id">{{ unidade.tipo }} {{ unidade.nome }}</option>
+                    }
+                  </select>
+                  @if (!podeEditarModeloWhatsApp && !carregandoModelosWhatsApp) {
+                    <small>A edição exige permissão para alterar esta unidade.</small>
+                  }
+                </div>
+                @if (editandoMensagemWhatsApp) {
+                  <textarea class="aniver-template-textarea" rows="6" [(ngModel)]="mensagemAniversarioWhatsApp" maxlength="10000"></textarea>
+                  <div class="aniver-template-preview" style="margin:8px 12px; white-space:pre-line">
+                    Assinatura institucional obrigatória (não editável):
+                    <strong>{{ assinaturaObrigatoriaWhatsApp }}</strong>
+                  </div>
+                  <div class="aniver-template-variaveis">
+                    @for (variavel of variaveisMensagemWhatsApp; track variavel) {
+                      <button type="button" (click)="inserirVariavelMensagemWhatsApp(variavel)">{{variavel}}</button>
+                    }
+                  </div>
+                } @else {
+                  <div class="aniver-template-preview">{{mensagemPersonalizadaWhatsApp(pessoaPreviaWhatsApp)}}</div>
+                }
+              </div>
+            }
+
+            @for (grupo of gruposAniversarioWhatsApp; track grupo.dia) {
+              <div class="aniver-grupo">
+                <div class="aniver-grupo-data">
+                  <strong>{{grupo.dia}}</strong>
+                  <span>{{nomeMesWhatsApp}}</span>
+                </div>
+                <div class="aniver-grupo-pessoas">
+                  @for (pessoa of grupo.pessoas; track pessoa.membroId) {
+                    <div class="aniver-pessoa">
+                      <strong>{{pessoa.nomePreferido || pessoa.nome}}</strong>
+                      <div class="aniver-pessoa-meta">{{pessoa.cargoNome || 'Legionário(a)'}} — {{pessoa.unidadeTipo}} {{pessoa.unidadeNome}}</div>
+                      <div class="aniver-pessoa-contato">
+                        <i class="bi bi-phone"></i> {{ (pessoa.celular || pessoa.telefone) ? formatarContatoMembro(pessoa.celular || pessoa.telefone) : (pessoa.email || 'Sem contato cadastrado') }}
+                        <span class="aniver-idade">{{pessoa.idade}} anos</span>
+                      </div>
+                      @if (ehAniversarioHojeWhatsApp(pessoa) && telefoneContatoWhatsApp(pessoa)) {
+                        <button type="button" class="aniver-enviar" title="Enviar parabéns pelo WhatsApp"
+                          (click)="enviarParabensWhatsApp(pessoa)">
+                          <i class="bi bi-whatsapp"></i> Enviar parabéns
+                        </button>
+                      } @else if (!ehAniversarioHojeWhatsApp(pessoa)) {
+                        <div class="aniver-data-aviso"><i class="bi bi-calendar-event"></i> {{motivoBloqueioWhatsApp(pessoa)}}</div>
+                      } @else {
+                        <div class="aniver-data-aviso">Telefone válido não informado</div>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </section>
+        </div>
+      }
+    }
+  }
+
+  @if (abaAtual === 'MEMBROS') {
   @if (mostrandoPendentes) {
     <div class="table-card mb-4" id="membros-pendentes">
       <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
@@ -227,6 +544,25 @@
         <span>Inativos</span>
       </div>
     </div>
+
+    <div class="stat-card">
+      <i class="bi bi-person-badge"></i>
+
+      <div>
+        <h3>{{ resumo.oficiaisAtivos }}</h3>
+        <span>Oficiais ativos</span>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <i class="bi bi-people-fill"></i>
+
+      <div>
+        <h3>{{ resumo.auxiliares }}</h3>
+        <span>Auxiliares</span>
+        <small class="d-block text-muted">Permanentes + provisórios</small>
+      </div>
+    </div>
   </div>
 
   <!-- Filtros -->
@@ -252,10 +588,10 @@
 
       <div class="filter-field">
         <label for="unidadeId">Unidade</label>
-        <select id="unidadeId" class="form-select" name="unidadeId" [(ngModel)]="filtros.unidadeId" [disabled]="!platformOwner && catalogos.unidades.length <= 1">
+        <select id="unidadeId" class="form-select" name="unidadeId" [(ngModel)]="filtros.unidadeId" [disabled]="!platformOwner && unidadesLista.length <= 1">
           <option value="">Todas as unidades autorizadas</option>
 
-          @for (unidade of catalogos.unidades; track unidade.id) {
+          @for (unidade of unidadesLista; track unidade.id) {
             <option [value]="unidade.id">{{ unidade.tipo }} — {{ unidade.nome }}</option>
           }
         </select>
@@ -326,6 +662,10 @@
         <div class="filter-field"><label for="ed-celular">Celular</label><input id="ed-celular" class="form-control" [(ngModel)]="edicao.celular" [disabled]="salvandoEdicao" /></div>
         <div class="filter-field"><label for="ed-telefone">Telefone</label><input id="ed-telefone" class="form-control" [(ngModel)]="edicao.telefone" [disabled]="salvandoEdicao" /></div>
       </div>
+      @if (edicao.somenteDadosPessoais) {
+        <div class="alert alert-info mt-3">Este membro foi cadastrado como oficial sem vínculo com Praesidium.
+          É possível atualizar seus dados pessoais. Os vínculos e cargos são administrados na página Oficiais.</div>
+      } @else {
       <h4 class="mt-4">Dados legionários</h4>
       <div class="filters-grid">
         <div class="filter-field"><label for="ed-status">Status</label><select id="ed-status" class="form-select" [(ngModel)]="edicao.status" [disabled]="salvandoEdicao"><option value="ATIVO">Ativo</option><option value="INATIVO">Inativo</option><option value="FALECIDO">Falecido</option></select></div>
@@ -352,9 +692,10 @@
         <div class="filter-field"><label><input type="checkbox" [(ngModel)]="edicao.principal" [disabled]="salvandoEdicao" /> Vínculo principal</label></div>
       </div>
       <div class="filter-field mt-3"><label for="ed-observacao">Observação</label><textarea id="ed-observacao" rows="3" class="form-control" [(ngModel)]="edicao.observacao" [disabled]="salvandoEdicao"></textarea></div>
+      }
       <div class="filter-actions mt-3">
         <button type="button" class="btn btn-outline-secondary" (click)="cancelarEdicao()" [disabled]="salvandoEdicao">Cancelar</button>
-        <button type="button" class="btn btn-success" (click)="salvarEdicao()" [disabled]="salvandoEdicao || !edicao.nome.trim() || !edicao.unidadeId || !edicao.categoriaCodigo">{{ salvandoEdicao ? 'Salvando...' : 'Salvar alterações' }}</button>
+        <button type="button" class="btn btn-success" (click)="salvarEdicao()" [disabled]="salvandoEdicao || !edicao.nome.trim() || (!edicao.somenteDadosPessoais && (!edicao.unidadeId || !edicao.categoriaCodigo))">{{ salvandoEdicao ? 'Salvando...' : 'Salvar alterações' }}</button>
       </div>
     </section>
   }
@@ -467,6 +808,7 @@
       </table>
     }
   </div>
+  }
 </div>
 
 }

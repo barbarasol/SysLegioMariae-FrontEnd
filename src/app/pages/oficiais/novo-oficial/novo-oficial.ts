@@ -193,6 +193,103 @@ export class NovoOficial implements OnInit {
       });
   }
 
+
+  /**
+   * Normaliza a entrada internacional para a mascara visual. Para o Brasil,
+   * exibe DDI + DDD + numero; para outros paises preserva + e digitos,
+   * sem assumir o tamanho de um codigo de area estrangeiro.
+   */
+  private formatarTelefoneInternacional(valor: string): string {
+    const digitos = String(valor ?? '').replace(/\D/g, '').slice(0, 15);
+    if (!digitos) return '';
+
+    if (!digitos.startsWith('55')) return `+${digitos}`;
+
+    const ddd = digitos.slice(2, 4);
+    const numero = digitos.slice(4);
+    let exibicao = '+55';
+    if (ddd) exibicao += ` (${ddd}${ddd.length === 2 ? ')' : ''}`;
+    if (numero) {
+      const tamanhoInicial = numero.length > 8 ? 5 : 4;
+      exibicao += ` ${numero.slice(0, tamanhoInicial)}`;
+      if (numero.length > tamanhoInicial) exibicao += `-${numero.slice(tamanhoInicial)}`;
+    }
+    return exibicao;
+  }
+
+  /** Somente o padrao E.164 e enviado ao Backend: + seguido de digitos. */
+  private numeroInternacional(valor: string): string {
+    const digitos = String(valor ?? '').replace(/\D/g, '').slice(0, 15);
+    return digitos ? `+${digitos}` : '';
+  }
+
+  prepararTelefone(tipo: 'celular' | 'telefone'): void {
+    const campo = tipo === 'celular' ? 'pessoaCelular' : 'pessoaTelefone';
+    if (!this.dados[campo]) this.dados[campo] = '+55';
+  }
+
+  aoAlterarTelefone(tipo: 'celular' | 'telefone', valor: string): void {
+    const campo = tipo === 'celular' ? 'pessoaCelular' : 'pessoaTelefone';
+    this.dados[campo] = this.formatarTelefoneInternacional(valor);
+  }
+
+  aoSairTelefone(tipo: 'celular' | 'telefone'): void {
+    const campo = tipo === 'celular' ? 'pessoaCelular' : 'pessoaTelefone';
+    if (['', '+', '+55'].includes(this.dados[campo].trim())) this.dados[campo] = '';
+  }
+
+  private validarTelefones(): boolean {
+    const campos: Array<[string, string]> = [
+      ['Celular', this.dados.pessoaCelular],
+      ['Telefone', this.dados.pessoaTelefone]
+    ];
+    for (const [rotulo, valor] of campos) {
+      if (!valor.trim()) continue;
+      const numero = this.numeroInternacional(valor);
+      const digitos = numero.slice(1);
+      const valido = /^\+[1-9]\d{7,14}$/.test(numero) &&
+        (!digitos.startsWith('55') || [12, 13].includes(digitos.length));
+      if (!valido) {
+        this.toastService.erro(
+          `${rotulo} invalido. Informe DDI, DDD e numero, por exemplo +5561999878150.`
+        );
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Acrescenta 3 anos de calendario; 29/02 vira 28/02 se necessario. */
+  private dataMaisTresAnos(iso: string): string {
+    const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+    if (!partes) return '';
+    const ano = Number(partes[1]);
+    const mes = Number(partes[2]);
+    const dia = Number(partes[3]);
+    const dataOriginal = new Date(Date.UTC(ano, mes - 1, dia));
+    if (dataOriginal.getUTCFullYear() !== ano ||
+        dataOriginal.getUTCMonth() !== mes - 1 ||
+        dataOriginal.getUTCDate() !== dia || ano + 3 > 9999) return '';
+
+    const anoFim = ano + 3;
+    const ultimoDia = new Date(Date.UTC(anoFim, mes, 0)).getUTCDate();
+    const diaFim = Math.min(dia, ultimoDia);
+    return `${anoFim}-${String(mes).padStart(2, '0')}-${String(diaFim).padStart(2, '0')}`;
+  }
+
+  aoAlterarInicioMandato(valor: string): void {
+    this.dados.dataInicio = valor || '';
+    this.dados.dataFim = this.dataMaisTresAnos(this.dados.dataInicio);
+  }
+
+  private mandatoValido(): boolean {
+    if (this.dados.dataFim && this.dados.dataFim < this.dados.dataInicio) {
+      this.toastService.erro('O fim do mandato nao pode ser anterior ao inicio.');
+      return false;
+    }
+    return true;
+  }
+
   get nomeUnidadeSelecionada(): string {
     const unidade = this.unidades.find(
       (item) => item.id === this.dados.unidadeId
@@ -388,6 +485,8 @@ export class NovoOficial implements OnInit {
 
   proximaEtapa(): void {
     if (this.etapa < 3 && this.etapaValida) {
+      if (this.etapa === 1 && this.origem === 'PESSOA_NOVA' && !this.validarTelefones()) return;
+      if (this.etapa === 2 && !this.mandatoValido()) return;
       this.erro = '';
       this.etapa++;
     }
@@ -397,6 +496,8 @@ export class NovoOficial implements OnInit {
     if (this.carregando || !this.etapaValida) {
       return;
     }
+    if (this.origem === 'PESSOA_NOVA' && !this.validarTelefones()) return;
+    if (!this.mandatoValido()) return;
 
     this.erro = '';
     this.carregando = true;
@@ -416,8 +517,8 @@ export class NovoOficial implements OnInit {
       pessoaCpf: this.dados.pessoaCpf,
       pessoaDataNascimento: this.dados.pessoaDataNascimento || null,
       pessoaEmail: this.dados.pessoaEmail,
-      pessoaCelular: this.dados.pessoaCelular,
-      pessoaTelefone: this.dados.pessoaTelefone,
+      pessoaCelular: this.numeroInternacional(this.dados.pessoaCelular),
+      pessoaTelefone: this.numeroInternacional(this.dados.pessoaTelefone),
       pessoaDtOrdenacaoPresbiteral: this.diretorEspiritual ? (this.dados.pessoaDtOrdenacaoPresbiteral || null) : null,
       pessoaMunicipioId: this.dados.pessoaMunicipioId || null,
       pessoaSubdivisaoLocalId: this.dados.pessoaSubdivisaoLocalId || null,

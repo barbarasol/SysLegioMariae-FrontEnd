@@ -532,6 +532,8 @@ export class Tesouraria implements OnInit {
             ? `${tipo} ${nomeUnidade}` : nomeUnidade;
           const emissao = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
           const reuniaoAberta = reuniao.status !== 'FECHADA';
+          // Caminho publico respeita o base href do Angular.
+          const vexillumSrc = new URL('relatorios/Vexillum_Legionis.jpg', document.baseURI).href;
           const relatorio = `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tesouraria - ${escapar(nomeCompleto)} - ${escapar(dataBR(reuniao.dataReuniao))}</title>
@@ -544,10 +546,15 @@ body { font-family: Arial, Helvetica, sans-serif; color:#17263b; font-size:10px;
 .barra button { border:0; border-radius:5px; color:#102e4b; background:#fff; padding:10px 14px; font-weight:700; cursor:pointer; }
 .folha { background:#fff; width:210mm; padding:11mm 12mm; margin:12px auto; box-shadow:0 5px 20px #132d4b20; }
 .marca { font-size:9px; color:#55728b; letter-spacing:1px; text-transform:uppercase; font-weight:700; }
-.titulo { background:#08a5dd; padding:8px 12px; text-align:center; margin-top:6px; color:#092f4b; border:1px solid #007ba8; }
-.titulo h1 { margin:0; font-size:15px; line-height:1.35; }
-.titulo p { margin:3px 0 0; font-weight:700; font-size:11px; }
-.meta { display:flex; justify-content:space-between; gap:10px; color:#52687b; font-size:9px; padding:8px 0 12px; }
+/* Cabeçalho institucional compacto no mesmo padrão do Dashboard. */
+.cabecalho-vexillum { position:relative; min-height:18mm; display:flex; align-items:center; justify-content:center; padding:1.5mm 39mm 2mm; margin-bottom:8px; text-align:center; border-bottom:2px solid #0b90bf; break-inside:avoid; page-break-inside:avoid; }
+.cabecalho-vexillum .vexillum-relatorio { position:absolute; top:1mm; left:0; height:16mm; width:auto; max-width:11mm; object-fit:contain; }
+.cabecalho-vexillum .cabecalho-centro { width:100%; text-align:center; }
+.cabecalho-vexillum .marca { font-size:9px; letter-spacing:.7px; }
+.cabecalho-vexillum h1 { margin:2px 0 1px; font-size:14px; line-height:1.18; color:#0b3a59; }
+.cabecalho-vexillum .subtitulo { margin:0; font-size:9px; line-height:1.2; font-weight:700; color:#52687b; }
+.cabecalho-vexillum .cabecalho-meta { position:absolute; right:0; top:2mm; width:36mm; text-align:right; color:#52687b; font-size:8px; line-height:1.4; }
+.cabecalho-vexillum .cabecalho-meta span { display:block; }
 .resumo { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-bottom:12px; }
 .indicador { border:1px solid #d5dfe9; border-top:3px solid #0b7e52; padding:7px 6px; }
 .indicador.abertura { border-color:#d5dfe9; border-top-color:#0b8dbb; }
@@ -585,15 +592,25 @@ th { background:#e7edf3; font-weight:700; text-align:left; }
  section { break-inside:auto; }
  .indicador { break-inside:avoid; }
  h1,h2 { break-after:avoid; }
- .titulo { break-inside:avoid; }
+ .cabecalho-vexillum { break-inside:avoid; }
 }
 @media screen and (max-width:800px) { .folha { width:auto; margin:8px; padding:10px; } .resumo { grid-template-columns:repeat(2,1fr); } .barra { flex-wrap:wrap; } }
 </style></head><body>
 <div class="barra"><span><strong>Relatório da Tesouraria</strong> · Selecione “Salvar como PDF” no destino da impressão.</span><button type="button" id="imprimir-pdf">Imprimir / Salvar PDF</button></div>
 <main class="folha">
-<div class="marca">SysLegioMariae · Legião de Maria</div>
-<header class="titulo"><h1>${escapar(nomeCompleto.toLocaleUpperCase('pt-BR'))}</h1><p>RELATÓRIO DA TESOURARIA — ${escapar(dataBR(reuniao.dataReuniao))}</p></header>
-<div class="meta"><span>Reunião: ${escapar(reuniao.id)} · Situação: ${escapar(reuniao.status)}</span><span>Emissão: ${escapar(emissao)}</span></div>
+<header class="cabecalho-vexillum">
+  <img class="vexillum-relatorio" src="${vexillumSrc}" alt="Vexillum Legionis" decoding="sync">
+  <div class="cabecalho-centro">
+    <div class="marca">SysLegioMariae · Legião de Maria</div>
+    <h1>${escapar(nomeCompleto.toLocaleUpperCase('pt-BR'))}</h1>
+    <p class="subtitulo">RELATÓRIO DA TESOURARIA — ${escapar(dataBR(reuniao.dataReuniao))}</p>
+  </div>
+  <div class="cabecalho-meta">
+    <span>Reunião: ${escapar(reuniao.id)}</span>
+    <span>Situação: ${escapar(reuniao.status)}</span>
+    <span>Emissão: ${escapar(emissao)}</span>
+  </div>
+</header>
 ${reuniaoAberta ? '<div class="alerta-aberta">REUNIÃO ABERTA: relatório provisório, sujeito a novos lançamentos até o fechamento.</div>' : ''}
 <div class="resumo">
  <div class="indicador abertura"><span>Saldo anterior</span><strong>${escapar(moedaCentavos(saldoAnterior))}</strong></div>
@@ -633,10 +650,18 @@ ${contasHtml || '<tr><td colspan="4">Sem movimentações confirmadas.</td></tr>'
           janela.document.write(relatorio);
           janela.document.close();
           janela.document.getElementById('imprimir-pdf')?.addEventListener('click', () => janela.print());
-          janela.focus();
-          // O botão da nova janela permanece disponível caso o navegador
-          // não permita abrir automaticamente a caixa de impressão.
-          janela.print();
+          // Aguarda a imagem institucional carregar antes de abrir a impressão.
+          // O botão permanece disponível para uma segunda impressão manual.
+          const imagens = Array.from(janela.document.images);
+          Promise.all(imagens.map(imagem => imagem.complete
+            ? Promise.resolve()
+            : new Promise<void>(resolver => {
+                imagem.addEventListener('load', () => resolver(), { once: true });
+                imagem.addEventListener('error', () => resolver(), { once: true });
+              })
+          )).then(() => {
+            if (!janela.closed) { janela.focus(); janela.print(); }
+          });
         } catch (falha) {
           const mensagem = falha instanceof Error ? falha.message : 'Falha ao preparar o relatório.';
           if (!janela.closed) {

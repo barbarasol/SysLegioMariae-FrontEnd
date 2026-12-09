@@ -388,6 +388,8 @@ export class Dashboard implements OnInit, OnDestroy {
       ? `<img class="grafico-imagem" src="${fonte}" alt="${escapar(descricao)}">`
       : `<p class="sem-grafico">Gráfico indisponível. Consulte os valores apresentados no relatório.</p>`;
 
+    // Vexillum servido como recurso estatico do Frontend Angular.
+    const vexillumSrc = new URL('relatorios/Vexillum_Legionis.jpg', document.baseURI).href;
     const geradoEm = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
     const indicadores = this.campos.map(campo => `
       <div class="indicador">
@@ -424,12 +426,14 @@ export class Dashboard implements OnInit, OnDestroy {
     .barra-acoes p { margin: 0; font-size: 13px; }
     .barra-acoes button { background: #fff; color: #14265c; border: 0; border-radius: 6px; cursor: pointer; padding: 10px 16px; font-size: 13px; font-weight: 700; }
     .folha { width: 277mm; margin: 14px auto; background: white; padding: 7mm; box-shadow: 0 3px 20px rgba(0,0,0,.09); }
-    .relatorio-topo { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #c9a227; padding-bottom: 9px; margin-bottom: 10px; }
+    .relatorio-topo { position:relative; display:flex; justify-content:center; align-items:center; min-height:29mm; text-align:center; border-bottom:2px solid #c9a227; padding:1mm 40mm 9px; margin-bottom:10px; }
+    .vexillum-relatorio { position:absolute; left:0; top:0; height:26mm; width:auto; max-width:16mm; object-fit:contain; }
+    .cabecalho-centro { width:100%; text-align:center; }
     .marca { color: #14265c; text-transform: uppercase; letter-spacing: 1.1px; font-size: 11px; font-weight: 800; }
     h1 { color: #7a2024; font-size: 20px; margin: 5px 0 4px; }
     h2 { font-size: 12px; color: #14265c; margin: 0 0 8px; }
     .subtitulo { color: #637086; font-size: 10px; margin: 0; }
-    .metadados { text-align: right; line-height: 1.65; font-size: 10px; color: #546079; }
+    .metadados { position:absolute; right:0; top:2mm; width:37mm; text-align:right; line-height:1.65; font-size:10px; color:#546079; }
     .metadados strong { color: #14265c; }
     .destaques { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin: 11px 0 13px; }
     .destaque { background: #eef2fa; border-left: 3px solid #14265c; border-radius: 5px; padding: 8px 10px; }
@@ -494,7 +498,8 @@ export class Dashboard implements OnInit, OnDestroy {
   <main>
     <section class="folha primeira">
       <header class="relatorio-topo">
-        <div><div class="marca">SysLegioMariae · Legião de Maria</div>
+        <img class="vexillum-relatorio" src="${vexillumSrc}" alt="Vexillum Legionis" decoding="sync">
+        <div class="cabecalho-centro"><div class="marca">SysLegioMariae · Legião de Maria</div>
           <h1>Dashboard — Concilium Legionis</h1>
           <p class="subtitulo">Indicadores consolidados das unidades diretamente vinculadas ao Concilium.</p></div>
         <div class="metadados"><div>Ano de referência: <strong>${escapar(resumo.ano)}</strong></div>
@@ -523,7 +528,8 @@ export class Dashboard implements OnInit, OnDestroy {
         <span>Referência: ${escapar(resumo.ano)} · Gerado em ${escapar(geradoEm)}</span></footer>
     </section>
     <section class="folha detalhes">
-      <header class="relatorio-topo"><div><div class="marca">SysLegioMariae · Relatório de indicadores</div>
+      <header class="relatorio-topo"><img class="vexillum-relatorio" src="${vexillumSrc}" alt="Vexillum Legionis" decoding="sync">
+        <div class="cabecalho-centro"><div class="marca">SysLegioMariae · Relatório de indicadores</div>
         <h1>Evolução e atualização das unidades</h1>
         <p class="subtitulo">Concilium Legionis — Ano ${escapar(resumo.ano)}</p></div>
         <div class="metadados">Emissão: <strong>${escapar(geradoEm)}</strong></div></header>

@@ -192,6 +192,13 @@ export interface IgrejaOpcao {
   site: string | null;
   totalConselhos?: number;
   totalPraesidia?: number;
+  // Dados próprios da igreja: permanecem usados no cadastro e na edição.
+  distanciaConselho: number | null;
+  horasDistanciaConselho: string | null;
+  // Dados de apresentação vindos de uma unidade legionária vinculada.
+  distanciaConselhoConsulta?: number | null;
+  horasDistanciaConselhoConsulta?: string | null;
+  unidadeReferenciaConsulta?: string | null;
 }
 
 export interface UnidadeVinculadaIgreja {
@@ -235,6 +242,8 @@ export interface CriarSubdivisaoLocalRequest {
 
 export interface CriarIgrejaRequest {
   cadastrarVinculoCepRa?: boolean;
+  distanciaConselho?: number | null;
+  horasDistanciaConselho?: string | null;
   nome: string;
   padre?: string | null;
   municipioId: string;
