@@ -32,6 +32,39 @@
           @for (ra of subdivisoes; track ra.id) { <option [value]="ra.id">{{ ra.nome }} @if (ra.codigo) {— {{ ra.codigo }} }</option> }
         </select>
       </div>
+      <!-- Filtros eclesiásticos em cascata, independentes dos filtros geográficos. -->
+      <div class="campo">
+        <label for="filtroDiocese">Diocese / Arquidiocese</label>
+        <select id="filtroDiocese" class="form-select" name="filtroDiocese"
+                [(ngModel)]="filtroDioceseId" (ngModelChange)="aoTrocarDiocese()">
+          <option value="">Todas as dioceses</option>
+          @for (diocese of diocesesDisponiveis; track diocese.id) {
+            <option [value]="diocese.id">{{ diocese.tipoNome }} — {{ diocese.nome }}</option>
+          }
+        </select>
+      </div>
+      <div class="campo">
+        <label for="filtroVicariato">Vicariato</label>
+        <select id="filtroVicariato" class="form-select" name="filtroVicariato"
+                [(ngModel)]="filtroVicariatoId" (ngModelChange)="aoTrocarVicariato()"
+                [disabled]="!filtroDioceseId">
+          <option value="">Todos os vicariatos</option>
+          @for (vicariato of vicariatosDisponiveis; track vicariato.id) {
+            <option [value]="vicariato.id">{{ vicariato.nome }}</option>
+          }
+        </select>
+      </div>
+      <div class="campo">
+        <label for="filtroSetor">Forania / Setor</label>
+        <select id="filtroSetor" class="form-select" name="filtroSetor"
+                [(ngModel)]="filtroSetorId" (ngModelChange)="aoTrocarSetor()"
+                [disabled]="!filtroVicariatoId">
+          <option value="">Todas as foranias e setores</option>
+          @for (setor of setoresDisponiveis; track setor.id) {
+            <option [value]="setor.id">{{ setor.tipoNome }} — {{ setor.nome }}</option>
+          }
+        </select>
+      </div>
       <div class="campo">
         <label for="filtroVinculoUnidade">Com ou sem unidade</label>
         <select id="filtroVinculoUnidade" class="form-select" name="filtroVinculoUnidade"
@@ -47,11 +80,7 @@
           <option value="">{{ pesquisando ? 'Pesquisando...' : 'Selecione a Igreja/Paróquia/Sede' }}</option>
           @for (igreja of igrejasFiltradas; track igreja.id) {
             <option [value]="igreja.id">
-              {{ igreja.nome }}
-              @if (igreja.municipioNome) {
-                — {{ igreja.municipioNome }}
-                @if (igreja.ufSigla) { / {{ igreja.ufSigla }} }
-              }
+              {{ igreja.nome }} — {{ enderecoIdentificacaoIgreja(igreja) }}
             </option>
           }
         </select>
@@ -74,7 +103,7 @@
         </p>
       }
     }
-    <small class="aviso">A pesquisa considera apenas os filtros selecionados. Sem UF, consulta todas as UFs do país; sem Município, consulta todos os municípios da UF. Sem filtros, consulta até 5.000 igrejas.</small>
+    <small class="aviso">A pesquisa combina localização e hierarquia eclesiástica. Sem UF, consulta todas as UFs do país; sem Município, consulta todos os municípios da UF. Sem filtros, consulta até 5.000 igrejas.</small>
     @if (pesquisaExecutada && !pesquisando && igrejasFiltradas.length === 0 && !erro) { <p class="aviso">Nenhuma Igreja/Paróquia/Sede encontrada para os filtros selecionados.</p> }
     @if (erro) { <p class="erro">{{ erro }}</p> }
 
@@ -102,7 +131,10 @@
                 <td>{{ igreja.ufNome || igreja.ufSigla || 'Não informada' }}</td>
                 <td>{{ igreja.municipioNome || 'Não informado' }}</td>
                 <td>{{ igreja.subdivisaoLocalNome || 'Não informada' }}</td>
-                <td><strong [class.text-danger]="totalUnidadesDaIgreja(igreja) === 0">{{ igreja.nome }}</strong></td>
+                <td [attr.title]="enderecoIdentificacaoIgreja(igreja)">
+                  <strong [class.text-danger]="totalUnidadesDaIgreja(igreja) === 0">{{ igreja.nome }}</strong>
+                  <div class="aviso">{{ enderecoIdentificacaoIgreja(igreja) }}</div>
+                </td>
                 <td [attr.title]="igreja.unidadeReferenciaConsulta ? 'Unidade de referência: ' + igreja.unidadeReferenciaConsulta : 'Informação cadastrada na igreja'">{{ formatarDistanciaConselho(distanciaDaUnidadeParaConsulta(igreja)) }}</td>
                 <td [attr.title]="igreja.unidadeReferenciaConsulta ? 'Unidade de referência: ' + igreja.unidadeReferenciaConsulta : 'Informação cadastrada na igreja'">{{ formatarHorasDistanciaConselho(horasDaUnidadeParaConsulta(igreja)) }}</td>
                 <td>
@@ -195,7 +227,7 @@
                 [(ngModel)]="formulario.igrejaSuperiorId" [disabled]="!podeEditarEstruturaEclesiastica">
                 <option value="">Nenhuma / Não se aplica</option>
                 @for (igreja of igrejasSuperioresDisponiveis(); track igreja.id) {
-                  <option [value]="igreja.id">{{ igreja.nome }} — {{ igreja.municipioNome || 'Localidade não informada' }}</option>
+                  <option [value]="igreja.id">{{ igreja.nome }} — {{ enderecoIdentificacaoIgreja(igreja) }}</option>
                 }
               </select>
               <small class="aviso">A lista contém igrejas da pesquisa atual. Filtre pela localidade desejada antes de criar um vínculo.</small>
