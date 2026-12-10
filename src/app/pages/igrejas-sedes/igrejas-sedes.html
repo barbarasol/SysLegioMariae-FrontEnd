@@ -154,6 +154,8 @@
       </div>
       @if (!editando && igrejaSelecionada) {
         <div class="detalhes">
+          <div><strong>Estrutura Eclesiástica</strong><span>{{ nomeEstruturaEclesiastica(igrejaSelecionada.estruturaEclesiasticaId) }}</span></div>
+          <div><strong>Igreja / Paróquia superior</strong><span>{{ nomeIgrejaSuperior(igrejaSelecionada.igrejaSuperiorId) }}</span></div>
           <div><strong>Responsável / Padre</strong><span>{{ igrejaSelecionada.padre || 'Não informado' }}</span></div>
           <div><strong>CEP / Código Postal</strong><span>{{ igrejaSelecionada.codigoPostal || 'Não informado' }}</span></div>
           <div><strong>Distância até o Conselho</strong><span>{{ formatarDistanciaConselho(igrejaSelecionada.distanciaConselho) }}</span></div>
@@ -178,6 +180,26 @@
             <div class="campo"><label>UF / Divisão Administrativa *</label><select class="form-select" name="edUf" [(ngModel)]="formulario.ufId" (ngModelChange)="aoTrocarUfEdicao()" required><option value="">Selecione</option>@for (uf of edicaoUfs; track uf.id) { <option [value]="uf.id">{{ uf.nome }}</option> }</select></div>
             <div class="campo"><label>Município / Localidade *</label><select class="form-select" name="edMunicipio" [(ngModel)]="formulario.municipioId" (ngModelChange)="aoTrocarMunicipioEdicao()" required><option value="">Selecione</option>@for (m of edicaoMunicipios; track m.id) { <option [value]="m.id">{{ m.nome }}</option> }</select></div>
             <div class="campo"><label>Subdivisão Local</label><select class="form-select" name="edSubdivisao" [(ngModel)]="formulario.subdivisaoLocalId"><option value="">Não informada / Não se aplica</option>@for (ra of edicaoSubdivisoes; track ra.id) { <option [value]="ra.id">{{ ra.nome }}</option> }</select></div>
+            <div class="campo largura-total"><label for="edEstruturaEclesiastica">Vínculo eclesiástico — Diocese / Vicariato / Forania / Setor</label>
+              <select id="edEstruturaEclesiastica" class="form-select" name="edEstruturaEclesiastica"
+                [(ngModel)]="formulario.estruturaEclesiasticaId" [disabled]="!podeEditarEstruturaEclesiastica">
+                <option value="">Não vinculado</option>
+                @for (estrutura of estruturasAtivas; track estrutura.id) {
+                  <option [value]="estrutura.id">{{ estrutura.tipoNome }} — {{ estrutura.nome }}{{ estrutura.ufSigla ? ' / ' + estrutura.ufSigla : '' }}</option>
+                }
+              </select>
+              <small class="aviso">Selecione a divisão territorial imediata. Alterações permitidas ao PLATFORM_OWNER.</small>
+            </div>
+            <div class="campo largura-total"><label for="edIgrejaSuperior">Igreja / Paróquia superior (para capelas ou sedes vinculadas)</label>
+              <select id="edIgrejaSuperior" class="form-select" name="edIgrejaSuperior"
+                [(ngModel)]="formulario.igrejaSuperiorId" [disabled]="!podeEditarEstruturaEclesiastica">
+                <option value="">Nenhuma / Não se aplica</option>
+                @for (igreja of igrejasSuperioresDisponiveis(); track igreja.id) {
+                  <option [value]="igreja.id">{{ igreja.nome }} — {{ igreja.municipioNome || 'Localidade não informada' }}</option>
+                }
+              </select>
+              <small class="aviso">A lista contém igrejas da pesquisa atual. Filtre pela localidade desejada antes de criar um vínculo.</small>
+            </div>
             <div class="campo largura-total"><label>CEP / Código Postal</label><div class="cep-row"><input class="form-control" name="edCep" [(ngModel)]="formulario.codigoPostal" placeholder="CEP / Código Postal" /><button class="btn btn-outline-primary" type="button" (click)="pesquisarCep()" [disabled]="pesquisandoCep">{{ pesquisandoCep ? 'Pesquisando...' : 'Pesquisar CEP' }}</button></div>
               @if (cepResultados.length > 1) { <select class="form-select" name="cepOcorrencia" [ngModel]="''" (ngModelChange)="escolherCep($event)"><option value="">Selecione a ocorrência / RA</option>@for (cep of cepResultados; track cep.id) {<option [value]="cep.id">{{ cep.logradouro || cep.codigoPostal }} — {{ cep.municipioNome }} — {{ cep.subdivisaoLocalNome || 'Sem RA' }}</option>}</select> }
               @if (avisoCep) { <small class="aviso">{{ avisoCep }}</small> }

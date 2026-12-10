@@ -1,30 +1,122 @@
 :host { display: block; }
-.visitas-container { width: 100%;
-  max-width: none;
-  min-height: 100vh;
-  margin: 0;
-  padding: 40px;
-  box-sizing: border-box; }
-.page-header,.linha-cabecalho { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 18px; }
-.page-header h2 { color:#7f1d26; margin:0 0 6px; font-size:28px; font-weight: 750;}
-.page-header p,.linha-cabecalho p { margin: 0; font-size: 13px; color: #7e6d70; }
-.atalhos { display: flex; flex-wrap: wrap; gap: 8px; }
-.painel { background: #fff; border: 1px solid #e7d9db; border-radius: 12px; box-shadow: 0 4px 18px #00000006; padding: 22px; margin-bottom: 18px; }
+.visitas-container {
+  width: 100%; max-width: none; min-height: 100vh;
+  margin: 0; padding: 40px; box-sizing: border-box;
+}
+.page-header, .linha-cabecalho {
+  display: flex; justify-content: space-between;
+  align-items: center; gap: 18px; margin-bottom: 18px;
+}
+.page-header h2 { color: #7f1d26; margin: 0 0 6px; font-size: 28px; font-weight: 750; }
+.page-header p, .linha-cabecalho p { margin: 0; font-size: 13px; color: #7e6d70; }
+.painel {
+  background: #fff; border: 1px solid #e7d9db; border-radius: 12px;
+  box-shadow: 0 4px 18px #00000006; padding: 22px; margin-bottom: 18px;
+}
 .painel h3 { color: #71232e; font-size: 18px; margin: 0 0 16px; }
-.filtros-grid { display: grid; grid-template-columns: 1fr 2fr .7fr 1fr; gap: 14px; }
+.filtros-grid { display: grid; grid-template-columns: 1fr 1.7fr .65fr .9fr 1.6fr; gap: 14px; }
 label { display: block; font-size: 12px; color: #67484f; font-weight: 700; margin-bottom: 6px; }
-.form-control,.form-select { width: 100%; min-height: 38px; }
+.form-control, .form-select { width: 100%; min-height: 38px; }
 .form-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 16px; }
 .full { grid-column: 1 / -1; }
-.acoes,.botoes-tabela { display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; }
+.acoes, .botoes-registro {
+  display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end;
+}
 .acoes { margin-top: 18px; }
+.acoes-cabecalho { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .tabela-scroll { overflow-x: auto; }
-table { width: 100%; min-width: 650px; border-collapse: collapse; font-size: 13px; }
-th { text-align: left; color: #79474b; padding: 12px; background: #fbf5f5; }
-td { padding: 12px; border-bottom: 1px solid #f0e5e5; max-width: 480px; overflow-wrap: anywhere; }
+table { width: 100%; min-width: 1140px; border-collapse: collapse; font-size: 12px; line-height: 1.28; }
+th {
+  text-align: left; color: #79474b; padding: 8px 7px;
+  background: #fbf5f5; border-bottom: 1px solid #e7d9db;
+  white-space: nowrap;
+}
+td {
+  padding: 6px 7px; border-bottom: 1px solid #f0e5e5;
+  vertical-align: top; overflow-wrap: anywhere;
+}
+.tabela-filiadas tbody tr:hover { background: #fffaf9; }
+.tabela-filiadas .coluna-numero { width: 38px; min-width: 38px; text-align: center; }
+.tabela-filiadas .coluna-nome { min-width: 355px; width: 39%; }
+.tabela-filiadas .coluna-nome strong { font-weight: 700; line-height: 1.25; color: #7f1d26; }
+.dados-filiada {
+  display: flex; flex-direction: column; gap: 1px;
+  margin-top: 3px; font-size: 10.5px; line-height: 1.2;
+  color: #70666a;
+}
+.dados-filiada span { min-width: 0; overflow-wrap: anywhere; }
+.dados-filiada b { font-weight: 650; color: #68484e; }
+.endereco-paroquia { color: #6b6265; }
+.tabela-filiadas .coluna-uf { width: 42px; min-width: 42px; white-space: nowrap; text-align: center; overflow-wrap: normal; }
+.tabela-filiadas .coluna-cidade { min-width: 150px; width: 16%; }
+.tabela-filiadas .coluna-distancia, .tabela-filiadas .coluna-tempo { white-space: nowrap; text-align: center; width: 70px; min-width: 70px; }
+.tabela-filiadas .coluna-visitas { min-width: 275px; width: 27%; }
+.tabela-filiadas .coluna-acoes { width: 95px; min-width: 95px; white-space: nowrap; text-align: center; }
+.tabela-filiadas .btn-sm { padding: 3px 6px; font-size: 11px; line-height: 1.25; white-space: nowrap; }
+.subtitulo-unidade { color: #7f1d26 !important; font-weight: 650; margin-bottom: 5px !important; }
+.visitas-registros { display: flex; flex-direction: column; gap: 3px; }
+.visita-registro {
+  border: 1px solid #e9d9dd; border-radius: 5px;
+  padding: 3px 5px; background: #fff; display: flex;
+  justify-content: space-between; align-items: center; gap: 6px;
+}
+.visita-conteudo { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; min-width: 0; flex: 1; }
+.data-visita { font-weight: 700; color: #76313d; white-space: nowrap; }
+.nomes-visitantes { color: #343434; overflow-wrap: anywhere; }
+.observacoes-visita {
+  color: #766b6c; font-size: 11px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; max-width: 270px;
+}
+.botoes-registro { justify-content: flex-end; flex-shrink: 0; }
+.status-nao-visitado {
+  display: inline-flex; gap: 6px; align-items: center;
+  background: #fff2ec; color: #903326; border: 1px solid #fad8c7;
+  border-radius: 5px; padding: 3px 6px; font-weight: 700; white-space: nowrap;
+}
 .aviso { padding: 12px; margin: 0 0 16px; border-radius: 7px; background: #f6f1f1; font-size: 13px; }
 .aviso.erro { color: #9b2525; background: #fff0ef; }
 .aviso.sucesso { color: #29613b; background: #e9f8ed; }
 .mensagem { text-align: center; color: #80676c; font-size: 14px; }
-@media(max-width:850px) { .filtros-grid,.form-grid { grid-template-columns: 1fr 1fr; } .page-header,.linha-cabecalho { align-items: stretch; flex-direction: column; } }
-@media(max-width:600px) { .visitas-container { padding: 12px; } .filtros-grid,.form-grid { grid-template-columns: 1fr; } }
+#formulario-visita { scroll-margin-top: 15px; }
+@media (max-width: 1100px) {
+  .visita-registro { flex-direction: column; align-items: flex-start; }
+  .botoes-registro { justify-content: flex-start; }
+}
+@media (max-width: 850px) {
+  .filtros-grid, .form-grid { grid-template-columns: 1fr 1fr; }
+  .page-header, .linha-cabecalho { align-items: stretch; flex-direction: column; }
+}
+@media (max-width: 600px) {
+  .visitas-container { padding: 12px; }
+  .filtros-grid, .form-grid { grid-template-columns: 1fr; }
+}
+
+/* Escala de visitas: colunas próprias para cada campo, como no PDF de referência. */
+.escala-scroll { overflow-x: auto; max-width: 100%; border: 1px solid #bec5cc; border-radius: 6px; }
+.tabela-escala { width: 100%; min-width: 1670px; table-layout: fixed; border-collapse: collapse; font-size: 11px; line-height: 1.25; }
+.tabela-escala th, .tabela-escala td { border: 1px solid #c7ced4; padding: 5px 6px; vertical-align: top; overflow-wrap: anywhere; }
+.tabela-escala th { background: #edf0f4; color: #263746; text-transform: uppercase; letter-spacing: .01em; white-space: normal; font-size: 10px; }
+.tabela-escala tbody tr:nth-child(2n) { background: #f9fafc; }
+.tabela-escala .col-n { width: 35px; text-align: center; }
+.tabela-escala .col-unidade { width: 230px; }
+.tabela-escala .col-unidade strong { color: #802329; }
+.tabela-escala .col-uf { width: 35px; text-align: center; white-space: nowrap; }
+.tabela-escala .col-km { width: 76px; text-align: center; white-space: nowrap; }
+.tabela-escala .col-tempo-viagem { width: 105px; min-width: 105px; text-align: center; white-space: nowrap; }
+.tabela-escala .col-cidade { width: 150px; }
+.tabela-escala .col-paroquia { width: 170px; }
+.tabela-escala .col-endereco { width: 220px; }
+.tabela-escala .col-dia { width: 110px; }
+.tabela-escala .col-hora { width: 70px; text-align: center; white-space: nowrap; }
+.tabela-escala .col-oficial { width: 115px; }
+.tabela-escala .col-visita { width: 210px; }
+.tabela-escala .col-acoes { width: 85px; text-align: center; }
+.tabela-escala .status-nao-visitado { font-size: 10px; padding: 2px 4px; white-space: normal; }
+.tabela-escala .visita-registro { padding: 2px 3px; }
+
+/* Ação de registro junto ao histórico, visível sem percorrer a tabela até uma coluna final. */
+.tabela-escala .btn-registrar-visita {
+  display: inline-flex; align-items: center; gap: 5px;
+  margin: 0 0 5px; padding: 3px 7px; white-space: nowrap;
+  font-size: 10.5px;
+}

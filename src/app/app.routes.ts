@@ -130,6 +130,12 @@ export const routes: Routes = [
             .then(m => m.IgrejasSedes)
       },
       {
+        path: 'estrutura-eclesiastica',
+        loadComponent: () =>
+          import('./pages/estrutura-eclesiastica/estrutura-eclesiastica')
+            .then(m => m.EstruturaEclesiasticaPage)
+      },
+      {
         path: 'numeros-unidades',
         loadComponent: () =>
           import('./pages/numeros-unidades/numeros-unidades')

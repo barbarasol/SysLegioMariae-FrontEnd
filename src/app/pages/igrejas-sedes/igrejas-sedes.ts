@@ -9,6 +9,8 @@ import {
 } from '../../services/cadastro-unidade.service';
 import { mensagemDeErro } from '../../services/usuario.service';
 import { ToastService } from '../../services/toast.service';
+import { EstruturaEclesiasticaService } from '../../services/estrutura-eclesiastica.service';
+import { EstruturaEclesiastica } from '../../models/estrutura-eclesiastica.model';
 import { Breadcrumb, ItemBreadcrumb } from '../../components/breadcrumb/breadcrumb';
 
 type FormularioIgreja = {
@@ -17,6 +19,7 @@ type FormularioIgreja = {
   numeroLogradouro: string; complemento: string; bairro: string;
   celular: string; telefone: string; telefone2: string; email: string; site: string;
   distanciaConselho: number | null; horasDistanciaConselho: string;
+  estruturaEclesiasticaId: string; igrejaSuperiorId: string;
 };
 
 @Component({
@@ -37,6 +40,8 @@ export class IgrejasSedes implements OnInit {
   municipios: MunicipioOpcao[] = [];
   subdivisoes: SubdivisaoLocalOpcao[] = [];
   igrejas: IgrejaOpcao[] = [];
+  estruturasEclesiasticas: EstruturaEclesiastica[] = [];
+  podeEditarEstruturaEclesiastica = false;
   paisId = '';
   ufId = '';
   municipioId = '';
@@ -82,11 +87,20 @@ export class IgrejasSedes implements OnInit {
 
   constructor(
     private cadastro: CadastroUnidadeService,
+    private estruturaEclesiasticaService: EstruturaEclesiasticaService,
     private toast: ToastService,
     private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
+    this.estruturaEclesiasticaService.listar().subscribe({
+      next: estruturas => { this.estruturasEclesiasticas = estruturas; this.cdr.detectChanges(); },
+      error: () => this.toast.erro('Não foi possível carregar a Estrutura Eclesiástica.')
+    });
+    this.estruturaEclesiasticaService.permissoes().subscribe({
+      next: permissao => { this.podeEditarEstruturaEclesiastica = permissao.editar; this.cdr.detectChanges(); },
+      error: () => { this.podeEditarEstruturaEclesiastica = false; this.cdr.detectChanges(); }
+    });
     this.cadastro.listarPaises().subscribe({
       next: paises => { this.paises = paises; this.cdr.detectChanges(); },
       error: erro => this.mostrarErro(erro, 'Não foi possível carregar os países.')
@@ -163,13 +177,33 @@ export class IgrejasSedes implements OnInit {
     return String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleUpperCase('pt-BR').trim();
   }
 
+  get estruturasAtivas(): EstruturaEclesiastica[] {
+    return this.estruturasEclesiasticas.filter(estrutura => estrutura.ativo)
+      .sort((a,b) => a.tipoNome.localeCompare(b.tipoNome, 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR'));
+  }
+
+  igrejasSuperioresDisponiveis(): IgrejaOpcao[] {
+    return this.igrejas.filter(igreja => igreja.id !== this.igrejaId && igreja.status === 'ATIVA')
+      .sort((a,b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  }
+
+  nomeEstruturaEclesiastica(id: string | null | undefined): string {
+    const item = this.estruturasEclesiasticas.find(estrutura => estrutura.id === id);
+    return item ? `${item.tipoNome} — ${item.nome}` : (id ? `Estrutura nº ${id}` : 'Não informada');
+  }
+
+  nomeIgrejaSuperior(id: string | null | undefined): string {
+    return this.igrejas.find(igreja => igreja.id === id)?.nome ?? (id ? `Igreja nº ${id}` : 'Não informada');
+  }
+
   private criarFormulario(): FormularioIgreja {
     return {
       nome: '', padre: '', paisId: '', ufId: '', municipioId: '',
       subdivisaoLocalId: '', codigoPostal: '', logradouro: '',
       numeroLogradouro: '', complemento: '', bairro: '', celular: '',
       telefone: '', telefone2: '', email: '', site: '',
-      distanciaConselho: null, horasDistanciaConselho: ''
+      distanciaConselho: null, horasDistanciaConselho: '',
+      estruturaEclesiasticaId: '', igrejaSuperiorId: ''
     };
   }
 
@@ -451,7 +485,9 @@ export class IgrejasSedes implements OnInit {
       bairro: i.bairro ?? '', celular: i.celular ?? '', telefone: i.telefone ?? '',
       telefone2: i.telefone2 ?? '', email: i.email ?? '', site: i.site ?? '',
       distanciaConselho: i.distanciaConselho ?? null,
-      horasDistanciaConselho: i.horasDistanciaConselho ?? ''
+      horasDistanciaConselho: i.horasDistanciaConselho ?? '',
+      estruturaEclesiasticaId: i.estruturaEclesiasticaId ?? '',
+      igrejaSuperiorId: i.igrejaSuperiorId ?? ''
     };
     this.edicaoUfs = [];
     this.edicaoMunicipios = [];
@@ -761,7 +797,9 @@ export class IgrejasSedes implements OnInit {
       telefone2: f.telefone2.trim() || null,
       email: f.email.trim() || null, site: f.site.trim() || null,
       distanciaConselho: f.distanciaConselho,
-      horasDistanciaConselho: f.horasDistanciaConselho.trim() || null
+      horasDistanciaConselho: f.horasDistanciaConselho.trim() || null,
+      estruturaEclesiasticaId: f.estruturaEclesiasticaId || null,
+      igrejaSuperiorId: f.igrejaSuperiorId || null
     };
     this.salvando = true;
     try {

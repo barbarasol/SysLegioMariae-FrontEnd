@@ -4,71 +4,182 @@
   <header class="page-header">
     <div>
       <h2>Visitas às Unidades</h2>
-      <p>Registre as visitas realizadas aos Conselhos e Praesidia, com histórico anual.</p>
+      <p>Consulte as unidades diretamente filiadas a um Conselho e registre as visitas realizadas em cada ano.</p>
     </div>
   </header>
 
   <section class="painel">
     <h3><i class="bi bi-funnel"></i> Filtros</h3>
     <div class="filtros-grid">
-      <div><label for="tipo-visita">Tipo de unidade</label>
-        <select id="tipo-visita" class="form-select" [(ngModel)]="tipoSelecionado" (ngModelChange)="aoTrocarTipo()" [disabled]="carregandoUnidades || salvando">
+      <div>
+        <label for="tipo-visita">Tipo da unidade superior</label>
+        <select id="tipo-visita" class="form-select" [(ngModel)]="tipoSelecionado"
+          (ngModelChange)="aoTrocarTipo()" [disabled]="carregandoUnidades || salvando">
           <option value="">Todos</option>
-          @for (tipo of tipos; track tipo.codigo) { <option [value]="tipo.codigo">{{ tipo.nome }}</option> }
+          @for (tipo of tipos; track tipo.codigo) {
+            <option [value]="tipo.codigo">{{ tipo.nome }}</option>
+          }
         </select>
       </div>
-      <div><label for="unidade-visita">Unidade</label>
-        <select id="unidade-visita" class="form-select" [(ngModel)]="unidadeId" (ngModelChange)="aoTrocarUnidade()" [disabled]="carregandoUnidades || salvando">
+      <div>
+        <label for="unidade-visita">Unidade superior</label>
+        <select id="unidade-visita" class="form-select" [(ngModel)]="unidadeId"
+          (ngModelChange)="aoTrocarUnidade()" [disabled]="carregandoUnidades || salvando">
           <option value="">Selecione uma unidade</option>
-          @for (u of unidadesDoTipo; track u.id) { <option [value]="u.id">{{ u.tipoNome }} — {{ u.nome }}</option> }
+          @for (u of unidadesDoTipo; track u.id) {
+            <option [value]="u.id">{{ u.tipoNome }} — {{ u.nome }}</option>
+          }
         </select>
       </div>
-      <div><label for="ano-visita">Ano</label>
-        <select id="ano-visita" class="form-select" [(ngModel)]="ano" (ngModelChange)="aoTrocarPeriodo()" [disabled]="salvando">
+      <div>
+        <label for="ano-visita">Ano</label>
+        <select id="ano-visita" class="form-select" [(ngModel)]="ano"
+          (ngModelChange)="aoTrocarPeriodo()" [disabled]="salvando">
           @for (a of anos; track a) { <option [ngValue]="a">{{ a }}</option> }
         </select>
       </div>
-      <div><label for="mes-visita">Mês (opcional)</label>
-        <select id="mes-visita" class="form-select" [(ngModel)]="mes" (ngModelChange)="aoTrocarPeriodo()" [disabled]="salvando">
+      <div>
+        <label for="mes-visita">Mês (opcional)</label>
+        <select id="mes-visita" class="form-select" [(ngModel)]="mes"
+          (ngModelChange)="aoTrocarPeriodo()" [disabled]="salvando">
           <option value="">Todos os meses</option>
-          @for (nome of meses; track $index; let i = $index) { <option [value]="i+1">{{ nome }}</option> }
+          @for (nome of meses; track $index; let i = $index) {
+            <option [value]="i + 1">{{ nome }}</option>
+          }
+        </select>
+      </div>
+      <div>
+        <label for="ordem-reuniao">Ordenação das reuniões</label>
+        <select id="ordem-reuniao" class="form-select" [(ngModel)]="ordemReuniao"
+          (ngModelChange)="aoTrocarOrdenacao()" [disabled]="carregando || salvando">
+          <option value="UTEIS">Dias úteis primeiro (seg.–sex.)</option>
+          <option value="FIM_SEMANA">Fim de semana primeiro (sáb.–dom.)</option>
+          <option value="SEMANAL">Ordem semanal (dom.–sáb.)</option>
         </select>
       </div>
     </div>
   </section>
 
-  @if (erro) { <div class="aviso erro" role="alert"><i class="bi bi-exclamation-triangle"></i> {{ erro }}</div> }
-  @if (sucesso) { <div class="aviso sucesso" role="status"><i class="bi bi-check-circle"></i> {{ sucesso }}</div> }
+  @if (erro) {
+    <div class="aviso erro" role="alert"><i class="bi bi-exclamation-triangle"></i> {{ erro }}</div>
+  }
+  @if (sucesso) {
+    <div class="aviso sucesso" role="status"><i class="bi bi-check-circle"></i> {{ sucesso }}</div>
+  }
 
   @if (carregandoUnidades || carregando) {
-    <section class="painel mensagem">Carregando visitas...</section>
+    <section class="painel mensagem">Carregando unidades filiadas e visitas...</section>
   } @else if (!unidadeId) {
-    <section class="painel mensagem">Selecione uma unidade e o ano para consultar as visitas.</section>
+    <section class="painel mensagem">Selecione uma unidade superior e o ano para consultar suas filiadas.</section>
   } @else {
     <section class="painel">
       <div class="linha-cabecalho">
-        <div><h3>Visitas realizadas em {{ ano }}</h3><p>{{ visitas.length }} registro(s) no período selecionado</p></div>
-        @if (podeEditar) { <button type="button" class="btn btn-outline-primary" (click)="novo()"><i class="bi bi-plus-circle"></i> Nova visita</button> }
+        <div>
+          <h3>Unidades filiadas — {{ ano }}</h3>
+          <p class="subtitulo-unidade">
+            {{ unidadeSuperior?.tipoNome || unidadeSuperior?.tipo }} — {{ unidadeSuperior?.nome }}
+          </p>
+          <p>
+            {{ filiadas.length }} unidade(s) diretamente filiada(s) ·
+            {{ totalFiliadasVisitadas }} visitada(s) ·
+            {{ totalVisitas }} visita(s) registrada(s)
+            @if (mes) { no mês selecionado } @else { no ano }
+          </p>
+        </div>
+        <div class="acoes-cabecalho">
+          <div class="opcao-oficiais-impressao">
+            <label for="exibir-oficiais-impressao">Imprimir presidente/vice e telefones?</label>
+            <select id="exibir-oficiais-impressao" class="form-select"
+              [(ngModel)]="exibirOficiaisImpressao" [disabled]="carregando || salvando"
+              aria-label="Exibir nomes e telefones do presidente e vice-presidente na impressão">
+              <option value="NAO">Não</option>
+              <option value="SIM">Sim</option>
+            </select>
+          </div>
+          <button type="button" class="btn btn-outline-secondary" (click)="imprimir()"
+            [disabled]="carregando || salvando || !filiadas.length"
+            title="Imprimir a consulta das unidades filiadas e o histórico de visitas">
+            <i class="bi bi-printer"></i> Imprimir / PDF
+          </button>
+          @if (podeEditar) {
+            <button type="button" class="btn btn-outline-primary" (click)="novo()"
+              [disabled]="salvando || !filiadas.length">
+              <i class="bi bi-plus-circle"></i> Nova visita
+            </button>
+          }
+        </div>
       </div>
-      @if (visitas.length === 0) {
-        <p class="mensagem">Nenhuma visita registrada para este período.</p>
+
+      @if (filiadas.length === 0) {
+        <p class="mensagem">Não há unidades diretamente filiadas a esta unidade superior.</p>
       } @else {
-        <div class="tabela-scroll">
-          <table>
-            <thead><tr><th>Data</th><th>Visitantes</th><th>Observações</th><th>Ações</th></tr></thead>
+        <div class="tabela-scroll escala-scroll">
+          <table class="tabela-filiadas tabela-escala">
+            <thead>
+              <tr>
+                <th class="col-n">Nº</th>
+                <th class="col-unidade">Conselho / Praesidium</th>
+                <th class="col-uf">UF</th>
+                <th class="col-km">Km</th>
+                <th class="col-tempo-viagem">Tempo viagem</th>
+                <th class="col-cidade">Cidade (município + RA)</th>
+                <th class="col-paroquia">Paróquia / Sede</th>
+                <th class="col-endereco">Endereço</th>
+                <th class="col-dia">Dia da reunião</th>
+                <th class="col-hora">Hora</th>
+                <th class="col-oficial">Presidente</th>
+                <th class="col-oficial">Vice-presidente</th>
+                <th class="col-visita">Visitas em {{ ano }}</th>
+              </tr>
+            </thead>
             <tbody>
-              @for (visita of visitas; track visita.id) {
-                <tr>
-                  <td>{{ visita.data_visita.slice(0,10).split('-').reverse().join('/') }}</td>
-                  <td>{{ visita.visitantes }}</td>
-                  <td>{{ visita.observacoes || '—' }}</td>
-                  <td>
+              @for (filiada of filiadas; track filiada.id; let i = $index) {
+                <tr [class.nao-visitada]="filiada.visitas.length === 0">
+                  <td class="col-n">{{ i + 1 }}</td>
+                  <td class="col-unidade"><strong>{{ nomeCompleto(filiada) }}</strong></td>
+                  <td class="col-uf">{{ filiada.ufSigla || '—' }}</td>
+                  <td class="col-km">{{ formatarDistancia(filiada.distanciaConselho) }}</td>
+                  <td class="col-tempo-viagem">{{ formatarTempo(filiada.horasDistanciaConselho) }}</td>
+                  <td class="col-cidade">{{ formatarCidade(filiada) }}</td>
+                  <td class="col-paroquia">{{ filiada.igrejaNome || '—' }}</td>
+                  <td class="col-endereco">{{ filiada.igrejaEndereco || 'Não informado' }}</td>
+                  <td class="col-dia">{{ filiada.diaReuniaoNome || '—' }}</td>
+                  <td class="col-hora">{{ formatarHorarioReuniao(filiada.horarioInicioReuniao) }}</td>
+                  <td class="col-oficial">{{ filiada.presidenteNome || '—' }}</td>
+                  <td class="col-oficial">{{ filiada.vicePresidenteNome || '—' }}</td>
+                  <td class="col-visita">
                     @if (podeEditar) {
-                      <div class="botoes-tabela">
-                        <button type="button" class="btn btn-sm btn-outline-primary" (click)="editar(visita)" [disabled]="salvando">Editar</button>
-                        <button type="button" class="btn btn-sm btn-outline-danger" (click)="excluir(visita)" [disabled]="salvando">Excluir</button>
+                      <button type="button" class="btn btn-sm btn-outline-primary btn-registrar-visita"
+                        (click)="novo(filiada.id)" [disabled]="salvando"
+                        [attr.aria-label]="'Registrar visita para ' + filiada.nome">
+                        <i class="bi bi-plus-circle"></i> Registrar visita
+                      </button>
+                    }
+                    @if (filiada.visitas.length === 0) {
+                      <span class="status-nao-visitado">Não visitado</span>
+                    } @else {
+                      <div class="visitas-registros">
+                        @for (visita of filiada.visitas; track visita.id) {
+                          <div class="visita-registro">
+                            <div class="visita-conteudo">
+                              <span class="data-visita">{{ formatarData(visita.data_visita) }}</span>
+                              <span class="nomes-visitantes">{{ visita.visitantes }}</span>
+                              @if (visita.observacoes) {
+                                <span class="observacoes-visita" [title]="visita.observacoes">{{ visita.observacoes }}</span>
+                              }
+                            </div>
+                            @if (podeEditar) {
+                              <div class="botoes-registro">
+                                <button type="button" class="btn btn-sm btn-outline-primary"
+                                  (click)="editar(visita, filiada)" [disabled]="salvando">Editar</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger"
+                                  (click)="excluir(visita, filiada)" [disabled]="salvando">Excluir</button>
+                              </div>
+                            }
+                          </div>
+                        }
                       </div>
-                    } @else { <span>Consulta</span> }
+                    }
                   </td>
                 </tr>
               }
@@ -78,30 +189,56 @@
       }
     </section>
 
-    @if (podeEditar) {
-      <section class="painel">
-        <h3><i class="bi bi-pencil-square"></i> {{ editandoId ? 'Editar visita' : 'Registrar visita' }}</h3>
-        <p>Os visitantes são registrados em texto livre, conforme solicitado.</p>
+    @if (podeEditar && formAberto) {
+      <section class="painel" id="formulario-visita">
+        <h3><i class="bi bi-pencil-square"></i>
+          {{ editandoId ? 'Editar visita' : 'Registrar nova visita' }}
+        </h3>
+        <p>Selecione a unidade filiada visitada e informe os dados da visita.</p>
         <form (ngSubmit)="salvar()" #formVisita="ngForm">
           <div class="form-grid">
-            <div><label for="data-visita">Data da visita *</label>
-              <input type="date" id="data-visita" name="dataVisita" class="form-control" required [(ngModel)]="form.data_visita" [disabled]="salvando" />
+            <div class="full">
+              <label for="filiada-destino">Unidade visitada *</label>
+              <select id="filiada-destino" name="filiadaId" class="form-select"
+                [(ngModel)]="filiadaId" required [disabled]="salvando || !!editandoId">
+                <option value="">Selecione a unidade que recebeu a visita</option>
+                @for (filiada of filiadas; track filiada.id) {
+                  <option [value]="filiada.id">
+                    {{ nomeCompleto(filiada) }}
+                     — {{ formatarCidade(filiada) }}{{ filiada.ufSigla ? ' / ' + filiada.ufSigla : '' }}
+                  </option>
+                }
+              </select>
             </div>
-            <div><label for="visitantes">Visitantes *</label>
-              <input id="visitantes" name="visitantes" type="text" class="form-control" maxlength="200" required [(ngModel)]="form.visitantes" placeholder="Nomes dos visitantes" [disabled]="salvando" />
+            <div>
+              <label for="data-visita">Data da visita *</label>
+              <input type="date" id="data-visita" name="dataVisita" class="form-control"
+                required [(ngModel)]="form.data_visita" [disabled]="salvando" />
             </div>
-            <div class="full"><label for="obs-visitas">Observações</label>
-              <textarea id="obs-visitas" name="observacoes" rows="5" class="form-control" maxlength="10000" [(ngModel)]="form.observacoes" [disabled]="salvando"></textarea>
+            <div>
+              <label for="visitantes">Visitantes *</label>
+              <input id="visitantes" name="visitantes" type="text" class="form-control"
+                maxlength="200" required [(ngModel)]="form.visitantes"
+                placeholder="Nomes dos visitantes" [disabled]="salvando" />
+            </div>
+            <div class="full">
+              <label for="obs-visitas">Observações</label>
+              <textarea id="obs-visitas" name="observacoes" rows="5" class="form-control"
+                maxlength="10000" [(ngModel)]="form.observacoes" [disabled]="salvando"></textarea>
             </div>
           </div>
           <div class="acoes">
-            @if (editandoId) { <button type="button" class="btn btn-outline-secondary" (click)="novo()" [disabled]="salvando">Cancelar edição</button> }
-            <button type="submit" class="btn btn-primary" [disabled]="!formVisita.valid || salvando">{{ salvando ? 'Salvando...' : editandoId ? 'Atualizar visita' : 'Salvar visita' }}</button>
+            <button type="button" class="btn btn-outline-secondary" (click)="cancelar()"
+              [disabled]="salvando">Cancelar</button>
+            <button type="submit" class="btn btn-primary"
+              [disabled]="!formVisita.valid || !filiadaId || salvando">
+              {{ salvando ? 'Salvando...' : editandoId ? 'Atualizar visita' : 'Salvar visita' }}
+            </button>
           </div>
         </form>
       </section>
-    } @else {
-      <p class="aviso">Seu perfil permite consultar, mas não alterar os dados desta unidade.</p>
+    } @else if (!podeEditar) {
+      <p class="aviso">Seu perfil permite consultar, mas não alterar as visitas desta unidade superior.</p>
     }
   }
 </div>

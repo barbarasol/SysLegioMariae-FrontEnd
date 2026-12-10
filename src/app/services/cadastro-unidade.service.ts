@@ -199,6 +199,8 @@ export interface IgrejaOpcao {
   distanciaConselhoConsulta?: number | null;
   horasDistanciaConselhoConsulta?: string | null;
   unidadeReferenciaConsulta?: string | null;
+  estruturaEclesiasticaId?: string | null;
+  igrejaSuperiorId?: string | null;
 }
 
 export interface UnidadeVinculadaIgreja {
@@ -241,6 +243,8 @@ export interface CriarSubdivisaoLocalRequest {
 
 
 export interface CriarIgrejaRequest {
+  estruturaEclesiasticaId?: string | null;
+  igrejaSuperiorId?: string | null;
   cadastrarVinculoCepRa?: boolean;
   distanciaConselho?: number | null;
   horasDistanciaConselho?: string | null;

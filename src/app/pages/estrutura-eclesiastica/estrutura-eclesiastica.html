@@ -1,0 +1,74 @@
+<div class="estrutura-container">
+  <app-breadcrumb [itens]="itens" />
+  <header class="cabecalho">
+    <div><h2>Estrutura Eclesiástica</h2>
+      <p>Dioceses, Arquidioceses, Vicariatos, Foranias, Setores e divisões pastorais.</p></div>
+    <button class="btn btn-primary" type="button" (click)="nova()" [disabled]="!cadastroHabilitado">
+      <i class="bi bi-plus-circle"></i> Nova estrutura
+    </button>
+  </header>
+  @if (!cadastroHabilitado) {
+    <div class="aviso">Consulta disponível. Somente o perfil PLATFORM_OWNER pode cadastrar e editar estruturas.</div>
+  }
+  @if (erro) { <div class="aviso erro" role="alert">{{ erro }}</div> }
+  @if (sucesso) { <div class="aviso" role="status">{{ sucesso }}</div> }
+  <section class="painel">
+    <h3><i class="bi bi-funnel"></i> Consultar estruturas</h3>
+    <div class="filtros">
+      <label>Nome ou localização
+        <input class="form-control" name="filtro" [(ngModel)]="filtro" placeholder="Buscar estrutura eclesiástica" />
+      </label>
+      <label>Tipo
+        <select class="form-select" name="tipoFiltro" [(ngModel)]="tipoFiltro">
+          <option value="">Todos os tipos</option>
+          @for (tipo of tipos; track tipo.codigo) { <option [value]="tipo.codigo">{{ tipo.nome }}</option> }
+        </select>
+      </label>
+    </div>
+  </section>
+  <section class="painel">
+    <h3>Estruturas cadastradas ({{ filtradas.length }})</h3>
+    @if (carregando) { <p>Carregando...</p> }
+    @else {
+      <div class="tabela-scroll"><table>
+        <thead><tr><th>Tipo</th><th>Nome</th><th>Estrutura superior</th><th>Localização</th><th>Responsável</th><th>Situação</th><th>Ações</th></tr></thead>
+        <tbody>
+          @for (item of filtradas; track item.id) {
+            <tr><td>{{ item.tipoNome }}</td><td><strong>{{ item.nome }}</strong></td>
+              <td>{{ superiorNome(item.estruturaSuperiorId) }}</td>
+              <td>{{ item.municipioNome || '—' }} {{ item.ufSigla || '' }}</td>
+              <td>{{ item.responsavelNome || '—' }}</td><td>{{ item.ativo ? 'Ativa' : 'Inativa' }}</td>
+              <td><button class="btn btn-sm btn-outline-primary" type="button" [disabled]="!cadastroHabilitado" (click)="editar(item)">Editar</button></td>
+            </tr>
+          } @empty { <tr><td colspan="7">Nenhuma estrutura cadastrada.</td></tr> }
+        </tbody>
+      </table></div>
+    }
+  </section>
+  @if (formularioAberto && cadastroHabilitado) {
+    <section class="painel"><h3>{{ editarId ? 'Editar estrutura' : 'Nova estrutura' }}</h3>
+      <form (ngSubmit)="salvar()" class="formulario">
+        <label>Tipo *<select class="form-select" name="tipo" required [(ngModel)]="form.tipoCodigo">
+          <option value="">Selecione</option>
+          @for (tipo of tipos; track tipo.codigo) { <option [value]="tipo.codigo">{{ tipo.nome }}</option> }
+        </select></label>
+        <label>Nome *<input class="form-control" name="nome" [(ngModel)]="form.nome" required maxlength="250" /></label>
+        <label>Estrutura superior<select class="form-select" name="superior" [(ngModel)]="form.estruturaSuperiorId">
+          <option [ngValue]="null">Sem superior</option>
+          @for (item of estruturas; track item.id) {
+            @if (item.id !== editarId) { <option [ngValue]="item.id">{{ item.tipoNome }} — {{ item.nome }}</option> }
+          }
+        </select></label>
+        <label>País<input class="form-control" name="pais" [(ngModel)]="form.paisNome" /></label>
+        <label>UF<input class="form-control" name="uf" [(ngModel)]="form.ufSigla" maxlength="8" /></label>
+        <label>Município<input class="form-control" name="municipio" [(ngModel)]="form.municipioNome" /></label>
+        <label>Responsável<input class="form-control" name="responsavel" [(ngModel)]="form.responsavelNome" /></label>
+        <label>Telefone<input class="form-control" name="telefone" [(ngModel)]="form.telefone" /></label>
+        <label>E-mail<input class="form-control" name="email" [(ngModel)]="form.email" /></label>
+        <label>Site<input class="form-control" name="site" [(ngModel)]="form.site" /></label>
+        <div class="botoes"><button type="button" class="btn btn-outline-secondary" (click)="cancelar()">Cancelar</button>
+          <button type="submit" class="btn btn-primary" [disabled]="salvando || !form.nome || !form.tipoCodigo">Salvar</button></div>
+      </form>
+    </section>
+  }
+</div>

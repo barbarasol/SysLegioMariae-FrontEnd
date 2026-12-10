@@ -120,12 +120,8 @@
                           {{ linha.unidade.cidade || '-' }} —
                           {{ linha.unidade.subdivisaoLocalNome || 'SUBDIVISÃO NÃO INFORMADA' }}
                         </small>
-                        @if (linha.unidade.unidadeSuperiorId && (distanciaConselhoDaLinha(linha.unidade) || horasDistanciaConselhoDaLinha(linha.unidade))) {
-                          <small class="referencia-numeros">
-                            Distância ao conselho superior:
-                            {{ distanciaConselhoDaLinha(linha.unidade) ? distanciaConselhoDaLinha(linha.unidade) + ' km' : 'Não informada' }}
-                            · Tempo: {{ horasDistanciaConselhoDaLinha(linha.unidade) || 'Não informado' }}
-                          </small>
+                        @if (linha.unidade.unidadeSuperiorId && referenciaConselhoDaLinha(linha.unidade); as referenciaConselho) {
+                          <small class="referencia-numeros">{{ referenciaConselho }}</small>
                         }
                         <small class="referencia-numeros">
                           @if (linha.unidade.numeros) {

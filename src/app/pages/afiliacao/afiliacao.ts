@@ -374,14 +374,16 @@ export class Afiliacao implements OnInit {
       { ...raiz, nivel: 0 }
     ];
 
-    const visitados = new Set<string>([raiz.id]);
+    // Ao selecionar uma unidade superior, apresentar somente suas filiadas
+    // DIRETAS. Os descendentes das filiadas (Curiae, Praesidia etc.) não
+    // devem aparecer nesta consulta. A expansão recursiva permanece ativa
+    // somente na visualização geral da estrutura, sem unidade selecionada.
+    const filiadasDiretas = [...(this.filhosPorPai.get(raiz.id) ?? [])]
+      .sort((a, b) => this.compararEstrutura(a, b));
 
-    this.adicionarDescendentes(
-      raiz.id,
-      1,
-      linhas,
-      visitados
-    );
+    for (const filiada of filiadasDiretas) {
+      linhas.push({ ...filiada, nivel: 1 });
+    }
 
     return linhas;
   }
@@ -458,6 +460,33 @@ export class Afiliacao implements OnInit {
     const valor = (unidade as Partial<UnidadeEstrutura> | null)?.horasDistanciaConselho;
     const texto = String(valor ?? '').trim();
     return texto || null;
+  }
+
+  /** Mostra distância e tempo em uma frase compacta, sem alterar os dados originais. */
+  referenciaConselhoDaLinha(unidade: unknown): string | null {
+    const distancia = this.distanciaConselhoDaLinha(unidade);
+    const tempo = this.horasDistanciaConselhoDaLinha(unidade);
+    if (!distancia && !tempo) return null;
+
+    let km: string | null = null;
+    if (distancia) {
+      const numero = Number(distancia.replace(',', '.'));
+      km = Number.isFinite(numero)
+        ? numero.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : distancia;
+    }
+
+    let horas: string | null = null;
+    if (tempo) {
+      const correspondencia = tempo.match(/^(\d{1,3}):(\d{2})(?::\d{2})?$/);
+      horas = correspondencia
+        ? `${correspondencia[1].padStart(2, '0')}:${correspondencia[2]}`
+        : tempo;
+    }
+
+    if (km && horas) return `Do conselho superior tem ${km} km em ${horas} h`;
+    if (km) return `Do conselho superior tem ${km} km`;
+    return `Do conselho superior leva ${horas} h`;
   }
 
   formatarQuantidade(numero: number | null): string {
