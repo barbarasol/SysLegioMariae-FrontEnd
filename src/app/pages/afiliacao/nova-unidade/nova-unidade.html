@@ -722,8 +722,8 @@
                 </option>
 
                 @for (igreja of igrejasFiltradas; track igreja.id) {
-                  <option [value]="igreja.id">
-                    {{ igreja.nome }}
+                  <option [value]="igreja.id" [attr.title]="enderecoIdentificacaoIgreja(igreja)">
+                    {{ igreja.nome }} — {{ enderecoIdentificacaoIgreja(igreja) }}
                   </option>
                 }
               </select>
@@ -818,6 +818,55 @@
                   <label>Nome <span class="text-danger">*</span></label>
                   <input class="form-control" name="edicaoIgrejaNome" maxlength="180"
                          [(ngModel)]="igrejaEdicao.nome" [disabled]="salvandoEdicaoParoquia">
+                </div>
+                <!-- Vínculos eclesiásticos: preservam o mesmo modelo usado em Igrejas/Sedes. -->
+                <div class="full-width">
+                  <label>Diocese / Arquidiocese</label>
+                  <select class="form-select" name="edicaoDioceseEclesiastica"
+                    [(ngModel)]="edicaoDioceseId" (ngModelChange)="aoMudarHierarquiaIgreja('edicao', 'diocese')"
+                    [disabled]="salvandoEdicaoParoquia || !podeEditarEstruturaEclesiastica">
+                    <option value="">Não vinculada</option>
+                    @for (item of diocesesEclesiasticas; track item.id) {
+                      <option [value]="item.id">{{ item.tipoNome }} — {{ item.nome }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label>Vicariato</label>
+                  <select class="form-select" name="edicaoVicariatoEclesiastico"
+                    [(ngModel)]="edicaoVicariatoId" (ngModelChange)="aoMudarHierarquiaIgreja('edicao', 'vicariato')"
+                    [disabled]="salvandoEdicaoParoquia || !podeEditarEstruturaEclesiastica || !edicaoDioceseId">
+                    <option value="">Não vinculado / vincular à Diocese</option>
+                    @for (item of vicariatosEclesiasticos(edicaoDioceseId); track item.id) {
+                      <option [value]="item.id">{{ item.nome }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label>Forania / Setor</label>
+                  <select class="form-select" name="edicaoSetorEclesiastico"
+                    [(ngModel)]="edicaoSetorId" (ngModelChange)="aoMudarHierarquiaIgreja('edicao', 'setor')"
+                    [disabled]="salvandoEdicaoParoquia || !podeEditarEstruturaEclesiastica || !edicaoVicariatoId">
+                    <option value="">Não vinculado / vincular ao Vicariato</option>
+                    @for (item of setoresEclesiasticos(edicaoVicariatoId); track item.id) {
+                      <option [value]="item.id">{{ item.tipoNome }} — {{ item.nome }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="full-width">
+                  <small class="campo-ajuda">O vínculo registrado será o nível mais específico selecionado. Alterações permitidas ao PLATFORM_OWNER.</small>
+                </div>
+                <div class="full-width">
+                  <label>Igreja / Paróquia superior (para capelas ou sedes vinculadas)</label>
+                  <select class="form-select" name="edicaoIgrejaSuperior"
+                    [(ngModel)]="igrejaEdicao.igrejaSuperiorId"
+                    [disabled]="salvandoEdicaoParoquia || !podeEditarEstruturaEclesiastica">
+                    <option value="">Nenhuma / Não se aplica</option>
+                    @for (igreja of igrejasSuperioresParaCadastro(igrejaEditandoId || ''); track igreja.id) {
+                      <option [value]="igreja.id">{{ igreja.nome }} — {{ enderecoIdentificacaoIgreja(igreja) }}</option>
+                    }
+                  </select>
+                  <small class="campo-ajuda">A lista apresenta igrejas do município selecionado, diferenciadas pelo endereço.</small>
                 </div>
                 <div>
                   <label>Padre / Responsável</label>
@@ -1046,6 +1095,55 @@
                   >
                 </div>
 
+                <!-- Vínculos eclesiásticos: preservam o mesmo modelo usado em Igrejas/Sedes. -->
+                <div class="full-width">
+                  <label>Diocese / Arquidiocese</label>
+                  <select class="form-select" name="novaDioceseEclesiastica"
+                    [(ngModel)]="novaDioceseId" (ngModelChange)="aoMudarHierarquiaIgreja('nova', 'diocese')"
+                    [disabled]="salvandoParoquia || !podeEditarEstruturaEclesiastica">
+                    <option value="">Não vinculada</option>
+                    @for (item of diocesesEclesiasticas; track item.id) {
+                      <option [value]="item.id">{{ item.tipoNome }} — {{ item.nome }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label>Vicariato</label>
+                  <select class="form-select" name="novaVicariatoEclesiastico"
+                    [(ngModel)]="novoVicariatoId" (ngModelChange)="aoMudarHierarquiaIgreja('nova', 'vicariato')"
+                    [disabled]="salvandoParoquia || !podeEditarEstruturaEclesiastica || !novaDioceseId">
+                    <option value="">Não vinculado / vincular à Diocese</option>
+                    @for (item of vicariatosEclesiasticos(novaDioceseId); track item.id) {
+                      <option [value]="item.id">{{ item.nome }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label>Forania / Setor</label>
+                  <select class="form-select" name="novaSetorEclesiastico"
+                    [(ngModel)]="novoSetorId" (ngModelChange)="aoMudarHierarquiaIgreja('nova', 'setor')"
+                    [disabled]="salvandoParoquia || !podeEditarEstruturaEclesiastica || !novoVicariatoId">
+                    <option value="">Não vinculado / vincular ao Vicariato</option>
+                    @for (item of setoresEclesiasticos(novoVicariatoId); track item.id) {
+                      <option [value]="item.id">{{ item.tipoNome }} — {{ item.nome }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="full-width">
+                  <small class="campo-ajuda">O vínculo registrado será o nível mais específico selecionado. Alterações permitidas ao PLATFORM_OWNER.</small>
+                </div>
+                <div class="full-width">
+                  <label>Igreja / Paróquia superior (para capelas ou sedes vinculadas)</label>
+                  <select class="form-select" name="novaIgrejaSuperior"
+                    [(ngModel)]="novaParoquia.igrejaSuperiorId"
+                    [disabled]="salvandoParoquia || !podeEditarEstruturaEclesiastica">
+                    <option value="">Nenhuma / Não se aplica</option>
+                    @for (igreja of igrejasSuperioresParaCadastro(); track igreja.id) {
+                      <option [value]="igreja.id">{{ igreja.nome }} — {{ enderecoIdentificacaoIgreja(igreja) }}</option>
+                    }
+                  </select>
+                  <small class="campo-ajuda">A lista apresenta igrejas do município selecionado, diferenciadas pelo endereço.</small>
+                </div>
                 <div>
                   <label>Padre / Responsável</label>
                   <input

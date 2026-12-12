@@ -21,6 +21,8 @@ import {
 import { ToastService } from '../../../services/toast.service';
 import { mensagemDeErro } from '../../../services/usuario.service';
 import { Breadcrumb, ItemBreadcrumb } from '../../../components/breadcrumb/breadcrumb';
+import { EstruturaEclesiasticaService } from '../../../services/estrutura-eclesiastica.service';
+import type { EstruturaEclesiastica } from '../../../models/estrutura-eclesiastica.model';
 
 @Component({
   selector: 'app-nova-unidade',
@@ -49,6 +51,14 @@ export class NovaUnidade implements OnInit {
   municipios: MunicipioOpcao[] = [];
   subdivisoesLocais: SubdivisaoLocalOpcao[] = [];
   igrejas: IgrejaOpcao[] = [];
+  estruturasEclesiasticas: EstruturaEclesiastica[] = [];
+  podeEditarEstruturaEclesiastica = false;
+  novaDioceseId = '';
+  novoVicariatoId = '';
+  novoSetorId = '';
+  edicaoDioceseId = '';
+  edicaoVicariatoId = '';
+  edicaoSetorId = '';
   codigoPostalResultados: CodigoPostalOpcao[] = [];
 
   private todasUnidades: UnidadeResumoCadastro[] = [];
@@ -108,7 +118,8 @@ export class NovaUnidade implements OnInit {
   igrejaEdicao = {
     nome: '', padre: '', codigoPostal: '', subdivisaoLocalId: '',
     logradouro: '', numeroLogradouro: '', complemento: '', bairro: '',
-    celular: '', telefone: '', telefone2: '', email: '', site: ''
+    celular: '', telefone: '', telefone2: '', email: '', site: '',
+    estruturaEclesiasticaId: '', igrejaSuperiorId: ''
   };
 
   filtroMunicipio = '';
@@ -174,6 +185,7 @@ export class NovaUnidade implements OnInit {
 
   constructor(
     private cadastroUnidadeService: CadastroUnidadeService,
+    private estruturaEclesiasticaService: EstruturaEclesiasticaService,
     private cdr: ChangeDetectorRef,
     private toastService: ToastService,
     private route: ActivatedRoute,
@@ -181,6 +193,29 @@ export class NovaUnidade implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.estruturaEclesiasticaService.listar().subscribe({
+      next: dados => {
+        this.estruturasEclesiasticas = dados;
+        if (this.exibirEdicaoParoquia) {
+          const caminho = this.caminhoEstrutura(this.igrejaEdicao.estruturaEclesiasticaId);
+          this.edicaoDioceseId = caminho.diocese;
+          this.edicaoVicariatoId = caminho.vicariato;
+          this.edicaoSetorId = caminho.setor;
+        }
+        this.cdr.detectChanges();
+      },
+      error: () => this.toastService.erro('Não foi possível carregar a Estrutura Eclesiástica.')
+    });
+    this.estruturaEclesiasticaService.permissoes().subscribe({
+      next: permissoes => {
+        this.podeEditarEstruturaEclesiastica = permissoes.editar;
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.podeEditarEstruturaEclesiastica = false;
+        this.cdr.detectChanges();
+      }
+    });
     this.unidadeId = this.route.snapshot.queryParamMap.get('id');
     const modoParam = this.route.snapshot.queryParamMap.get('modo');
 
@@ -263,7 +298,9 @@ export class NovaUnidade implements OnInit {
       telefone: '',
       telefone2: '',
       email: '',
-      site: ''
+      site: '',
+      estruturaEclesiasticaId: '',
+      igrejaSuperiorId: ''
     };
   }
 
@@ -369,6 +406,92 @@ export class NovaUnidade implements OnInit {
     return this.igrejas.find(
       (item) => item.id === this.solicitacao.igrejaId
     );
+  }
+
+  /** Hierarquia eclesiástica usada nos formulários de inclusão e edição da igreja. */
+  get diocesesEclesiasticas(): EstruturaEclesiastica[] {
+    return this.ordenarEstruturas(this.estruturasEclesiasticas.filter(item =>
+      item.ativo && ['DIOCESE', 'ARQUIDIOCESE'].includes(item.tipoCodigo)));
+  }
+
+  vicariatosEclesiasticos(dioceseId: string): EstruturaEclesiastica[] {
+    if (!dioceseId) return [];
+    return this.ordenarEstruturas(this.estruturasEclesiasticas.filter(item =>
+      item.ativo && item.tipoCodigo.startsWith('VICARIATO') &&
+      item.id !== dioceseId && this.estruturaPertenceAoRamo(item.id, dioceseId)));
+  }
+
+  setoresEclesiasticos(vicariatoId: string): EstruturaEclesiastica[] {
+    if (!vicariatoId) return [];
+    return this.ordenarEstruturas(this.estruturasEclesiasticas.filter(item =>
+      item.ativo && ['FORANIA', 'SETOR'].includes(item.tipoCodigo) &&
+      item.id !== vicariatoId && this.estruturaPertenceAoRamo(item.id, vicariatoId)));
+  }
+
+  private ordenarEstruturas(lista: EstruturaEclesiastica[]): EstruturaEclesiastica[] {
+    return [...lista].sort((a,b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true, sensitivity: 'base' }));
+  }
+
+  private estruturaPertenceAoRamo(id: string, ancestralId: string): boolean {
+    const porId = new Map(this.estruturasEclesiasticas.map(item => [item.id, item]));
+    const visitados = new Set<string>();
+    let atual: string | null = id;
+    while (atual && !visitados.has(atual)) {
+      if (atual === ancestralId) return true;
+      visitados.add(atual);
+      atual = porId.get(atual)?.estruturaSuperiorId ?? null;
+    }
+    return false;
+  }
+
+  private caminhoEstrutura(id: string | null | undefined): { diocese: string; vicariato: string; setor: string } {
+    const caminho = { diocese: '', vicariato: '', setor: '' };
+    const porId = new Map(this.estruturasEclesiasticas.map(item => [item.id, item]));
+    const visitados = new Set<string>();
+    let atual = id || '';
+    while (atual && !visitados.has(atual)) {
+      visitados.add(atual);
+      const item = porId.get(atual);
+      if (!item) break;
+      if (['DIOCESE', 'ARQUIDIOCESE'].includes(item.tipoCodigo)) caminho.diocese = item.id;
+      else if (item.tipoCodigo.startsWith('VICARIATO')) caminho.vicariato = item.id;
+      else if (['FORANIA', 'SETOR'].includes(item.tipoCodigo)) caminho.setor = item.id;
+      atual = item.estruturaSuperiorId || '';
+    }
+    return caminho;
+  }
+
+  private vinculoDaSelecao(modo: 'nova' | 'edicao'): string {
+    return modo === 'nova'
+      ? (this.novoSetorId || this.novoVicariatoId || this.novaDioceseId)
+      : (this.edicaoSetorId || this.edicaoVicariatoId || this.edicaoDioceseId);
+  }
+
+  aoMudarHierarquiaIgreja(modo: 'nova' | 'edicao', nivel: 'diocese' | 'vicariato' | 'setor'): void {
+    if (modo === 'nova') {
+      if (nivel === 'diocese') { this.novoVicariatoId = ''; this.novoSetorId = ''; }
+      if (nivel === 'vicariato') this.novoSetorId = '';
+      this.novaParoquia.estruturaEclesiasticaId = this.vinculoDaSelecao('nova');
+    } else {
+      if (nivel === 'diocese') { this.edicaoVicariatoId = ''; this.edicaoSetorId = ''; }
+      if (nivel === 'vicariato') this.edicaoSetorId = '';
+      this.igrejaEdicao.estruturaEclesiasticaId = this.vinculoDaSelecao('edicao');
+    }
+  }
+
+  /** Igrejas homônimas são identificadas pelo endereço, nunca só pelo nome. */
+  enderecoIdentificacaoIgreja(igreja: IgrejaOpcao): string {
+    const endereco = [igreja.logradouro?.trim(), igreja.numeroLogradouro?.trim(),
+      igreja.complemento?.trim(), igreja.bairro?.trim()].filter(Boolean).join(', ');
+    const regiao = [igreja.subdivisaoLocalNome?.trim(), igreja.municipioNome?.trim(),
+      igreja.ufSigla?.trim()].filter(Boolean).join(' / ');
+    const cep = igreja.codigoPostal?.trim() ? `CEP ${igreja.codigoPostal.trim()}` : '';
+    return [endereco || 'Endereço não informado', regiao, cep].filter(Boolean).join(' — ');
+  }
+
+  igrejasSuperioresParaCadastro(excluirId = ''): IgrejaOpcao[] {
+    return [...this.igrejas].filter(item => item.status === 'ATIVA' && item.id !== excluirId)
+      .sort((a,b) => a.nome.localeCompare(b.nome, 'pt-BR') || a.id.localeCompare(b.id));
   }
 
   get igrejasFiltradas(): IgrejaOpcao[] {
@@ -1161,8 +1284,14 @@ export class NovaUnidade implements OnInit {
       logradouro: atual.logradouro ?? '', numeroLogradouro: atual.numeroLogradouro ?? '',
       complemento: atual.complemento ?? '', bairro: atual.bairro ?? '',
       celular: atual.celular ?? '', telefone: atual.telefone ?? '',
-      telefone2: atual.telefone2 ?? '', email: atual.email ?? '', site: atual.site ?? ''
+      telefone2: atual.telefone2 ?? '', email: atual.email ?? '', site: atual.site ?? '',
+      estruturaEclesiasticaId: atual.estruturaEclesiasticaId ?? '',
+      igrejaSuperiorId: atual.igrejaSuperiorId ?? ''
     };
+    const caminhoEdicao = this.caminhoEstrutura(atual.estruturaEclesiasticaId);
+    this.edicaoDioceseId = caminhoEdicao.diocese;
+    this.edicaoVicariatoId = caminhoEdicao.vicariato;
+    this.edicaoSetorId = caminhoEdicao.setor;
     this.cepEdicaoSeq++;
     this.resultadosCepEdicao = [];
     this.mensagemCepEdicao = '';
@@ -1273,7 +1402,11 @@ export class NovaUnidade implements OnInit {
       telefone: this.igrejaEdicao.telefone.trim() || null,
       telefone2: this.igrejaEdicao.telefone2.trim() || null,
       email: this.igrejaEdicao.email.trim() || null,
-      site: this.igrejaEdicao.site.trim() || null
+      site: this.igrejaEdicao.site.trim() || null,
+      ...(this.podeEditarEstruturaEclesiastica ? {
+        estruturaEclesiasticaId: this.igrejaEdicao.estruturaEclesiasticaId || null,
+        igrejaSuperiorId: this.igrejaEdicao.igrejaSuperiorId || null
+      } : {})
     }).pipe(finalize(() => {
       this.salvandoEdicaoParoquia = false;
       this.cdr.detectChanges();
@@ -1312,6 +1445,9 @@ export class NovaUnidade implements OnInit {
       this.solicitacao.bairro.toLocaleUpperCase('pt-BR');
 
     this.novaParoquia = this.novaParoquiaVazia();
+    this.novaDioceseId = '';
+    this.novoVicariatoId = '';
+    this.novoSetorId = '';
     this.cadastrarVinculoCepRaNovaIgreja = false;
     this.exibirCadastroParoquia = true;
   }
@@ -1360,7 +1496,11 @@ export class NovaUnidade implements OnInit {
         email:
           this.novaParoquia.email.trim() || null,
         site:
-          this.novaParoquia.site.trim() || null
+          this.novaParoquia.site.trim() || null,
+        estruturaEclesiasticaId: this.podeEditarEstruturaEclesiastica
+          ? this.novaParoquia.estruturaEclesiasticaId || null : null,
+        igrejaSuperiorId: this.podeEditarEstruturaEclesiastica
+          ? this.novaParoquia.igrejaSuperiorId || null : null
       })
       .pipe(
         finalize(() => {

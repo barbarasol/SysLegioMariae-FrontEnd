@@ -12,6 +12,53 @@
   }
   @if (erro) { <div class="aviso erro" role="alert">{{ erro }}</div> }
   @if (sucesso) { <div class="aviso" role="status">{{ sucesso }}</div> }
+  @if (cadastroHabilitado) {
+    <section class="painel pendencias-admin" aria-labelledby="tituloPendencias">
+      <div class="pendencias-cabecalho">
+        <div>
+          <h3 id="tituloPendencias"><i class="bi bi-inbox"></i> Caixa de entrada — PLATFORM_OWNER</h3>
+          <p>Cadastros de igrejas aguardando vínculo eclesiástico e estruturas cadastradas recentemente.</p>
+        </div>
+        <button class="btn btn-outline-primary" type="button"
+                (click)="carregarPendencias()" [disabled]="carregandoPendencias">
+          <i class="bi bi-arrow-clockwise"></i> Atualizar pendências
+        </button>
+      </div>
+      @if (erroPendencias) { <p class="aviso erro" role="alert">{{ erroPendencias }}</p> }
+      @if (carregandoPendencias && !pendencias) { <p>Consultando pendências...</p> }
+      @if (pendencias) {
+        <h4>Igrejas sem vínculo eclesiástico ({{ pendencias.totalPendentes }})</h4>
+        <p class="nota-pendencias">Mostrando até 100 registros mais recentes. A pendência desaparece após a correção do vínculo em Igrejas/Sedes.</p>
+        <div class="tabela-scroll"><table>
+          <thead><tr><th>Igreja / Paróquia / Sede</th><th>Localidade</th><th>Endereço</th><th>Cadastrada em</th></tr></thead>
+          <tbody>
+            @for (item of pendencias.igrejasPendentes; track item.id) {
+              <tr><td><strong>{{ item.nome }}</strong> <small>#{{ item.id }}</small></td>
+                <td>{{ item.subdivisaoLocalNome || 'Sem RA' }} — {{ item.municipioNome }} / {{ item.ufSigla || '—' }}</td>
+                <td>{{ enderecoPendente(item) }}</td>
+                <td>{{ item.criadoEm | date:'dd/MM/yyyy HH:mm' }}</td>
+              </tr>
+            } @empty { <tr><td colspan="4">Nenhuma igreja aguardando vínculo.</td></tr> }
+          </tbody>
+        </table></div>
+        <div class="botoes pendencias-acoes">
+          <a routerLink="/igrejas-sedes" class="btn btn-outline-primary">Abrir Igrejas/Sedes para corrigir vínculos</a>
+          <button class="btn btn-primary" type="button" (click)="nova()">Cadastrar Diocese / Estrutura</button>
+        </div>
+        <h4>Estruturas cadastradas nos últimos 30 dias</h4>
+        <div class="tabela-scroll"><table>
+          <thead><tr><th>Tipo</th><th>Estrutura</th><th>Localidade</th><th>Cadastro</th></tr></thead>
+          <tbody>
+            @for (item of pendencias.estruturasRecentes; track item.id) {
+              <tr><td>{{ item.tipoNome }}</td><td><strong>{{ item.nome }}</strong></td>
+                <td>{{ item.municipioNome || '—' }} / {{ item.ufSigla || '—' }}</td>
+                <td>{{ item.criadoEm | date:'dd/MM/yyyy HH:mm' }}</td></tr>
+            } @empty { <tr><td colspan="4">Nenhuma estrutura cadastrada nos últimos 30 dias.</td></tr> }
+          </tbody>
+        </table></div>
+      }
+    </section>
+  }
   <section class="painel">
     <h3><i class="bi bi-funnel"></i> Consultar estruturas</h3>
     <div class="filtros">

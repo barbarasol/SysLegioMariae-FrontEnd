@@ -1,14 +1,16 @@
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { DatePipe } from '@angular/common';
 import { forkJoin } from 'rxjs';
+import { RouterLink } from '@angular/router';
 import { Breadcrumb, ItemBreadcrumb } from '../../components/breadcrumb/breadcrumb';
-import { EstruturaEclesiasticaService } from '../../services/estrutura-eclesiastica.service';
+import { EstruturaEclesiasticaService, type PendenciasPlatformOwner }  from '../../services/estrutura-eclesiastica.service';
 import { EstruturaEclesiastica, EstruturaFormulario, TipoEstruturaEclesiastica, estruturaVazia } from '../../models/estrutura-eclesiastica.model';
 
 @Component({
   selector: 'app-estrutura-eclesiastica',
   standalone: true,
-  imports: [FormsModule, Breadcrumb],
+  imports: [FormsModule, Breadcrumb, RouterLink, DatePipe],
   templateUrl: './estrutura-eclesiastica.html',
   styleUrl: './estrutura-eclesiastica.scss'
 })
@@ -17,6 +19,9 @@ export class EstruturaEclesiasticaPage implements OnInit {
     { label: 'Início', routerLink: '/home', icone: 'bi-house' },
     { label: 'Estrutura Eclesiástica', routerLink: '/estrutura-eclesiastica', icone: 'bi-diagram-3' }
   ];
+  pendencias: PendenciasPlatformOwner | null = null;
+  carregandoPendencias = false;
+  erroPendencias = '';
   tipos: TipoEstruturaEclesiastica[] = [];
   estruturas: EstruturaEclesiastica[] = [];
   filtro = '';
@@ -40,6 +45,8 @@ export class EstruturaEclesiasticaPage implements OnInit {
     forkJoin({ tipos: this.service.listarTipos(), estruturas: this.service.listar(), permissoes: this.service.permissoes() }).subscribe({
       next: ({ tipos, estruturas, permissoes }) => {
         this.cadastroHabilitado = permissoes.editar;
+        if (permissoes.editar) this.carregarPendencias();
+        else this.pendencias = null;
         this.tipos = tipos;
         this.estruturas = estruturas;
         this.carregando = false;
@@ -51,6 +58,23 @@ export class EstruturaEclesiasticaPage implements OnInit {
         this.cdr.detectChanges();
       }
     });
+  }
+  /** Recarrega somente a caixa de entrada, sem descartar a edição em curso. */
+  carregarPendencias(): void {
+    if (!this.cadastroHabilitado) return;
+    this.carregandoPendencias = true;
+    this.erroPendencias = '';
+    this.service.pendenciasPlatformOwner().subscribe({
+      next: dados => { this.pendencias = dados; this.carregandoPendencias = false; this.cdr.detectChanges(); },
+      error: () => { this.carregandoPendencias = false;
+        this.erroPendencias = 'Não foi possível consultar as pendências administrativas.';
+        this.cdr.detectChanges(); }
+    });
+  }
+  enderecoPendente(item: PendenciasPlatformOwner['igrejasPendentes'][number]): string {
+    const endereco = [item.logradouro, item.numeroLogradouro, item.bairro]
+      .filter(Boolean).join(', ');
+    return endereco || 'Endereço não informado';
   }
   get filtradas(): EstruturaEclesiastica[] {
     const busca = this.filtro.trim().toLocaleLowerCase('pt-BR');
