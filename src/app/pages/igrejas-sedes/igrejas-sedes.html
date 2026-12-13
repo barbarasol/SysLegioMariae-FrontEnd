@@ -88,6 +88,7 @@
     </div>
     <div class="acoes">
       <button class="btn btn-outline-primary" type="button" [disabled]="pesquisando" (click)="pesquisarIgrejas()"><i class="bi bi-arrow-clockwise"></i> Atualizar pesquisa</button>
+      <button class="btn btn-outline-secondary" type="button" [disabled]="pesquisando || salvando" (click)="limparFiltros()" title="Limpa todos os filtros e mantém o país selecionado"><i class="bi bi-eraser"></i> Limpar filtros</button>
       <button class="btn btn-outline-primary" type="button" [disabled]="pesquisando || !pesquisaExecutada || igrejasFiltradas.length === 0" (click)="imprimirIgrejas()"><i class="bi bi-printer"></i> Imprimir / PDF</button>
       <button class="btn btn-primary" type="button" [disabled]="pesquisando || salvando" (click)="iniciarNovaIgreja()"><i class="bi bi-plus-circle"></i> Nova Igreja</button>
     </div>
@@ -133,6 +134,11 @@
                 <td>{{ igreja.subdivisaoLocalNome || 'Não informada' }}</td>
                 <td [attr.title]="enderecoIdentificacaoIgreja(igreja)">
                   <strong [class.text-danger]="totalUnidadesDaIgreja(igreja) === 0">{{ igreja.nome }}</strong>
+                  @if (hierarquiaEclesiasticaDaIgreja(igreja); as hierarquia) {
+                    <div class="small fw-semibold" [attr.title]="hierarquia">
+                      <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>{{ hierarquia }}
+                    </div>
+                  }
                   <div class="aviso">{{ enderecoIdentificacaoIgreja(igreja) }}</div>
                 </td>
                 <td [attr.title]="igreja.unidadeReferenciaConsulta ? 'Unidade de referência: ' + igreja.unidadeReferenciaConsulta : 'Informação cadastrada na igreja'">{{ formatarDistanciaConselho(distanciaDaUnidadeParaConsulta(igreja)) }}</td>

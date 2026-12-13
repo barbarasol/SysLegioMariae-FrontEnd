@@ -263,6 +263,44 @@ export class IgrejasSedes implements OnInit {
       .sort((a,b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   }
 
+  /**
+   * Exibe a estrutura da igreja, da divisão mais específica até a Diocese.
+   * Usa os vínculos já retornados pela API e protege contra vínculos cíclicos.
+   */
+  hierarquiaEclesiasticaDaIgreja(igreja: IgrejaOpcao): string {
+    const estruturaId = igreja.estruturaEclesiasticaId;
+    if (!estruturaId) return '';
+
+    const estruturasPorId = new Map(
+      this.estruturasEclesiasticas.map(item => [String(item.id), item])
+    );
+    const visitados = new Set<string>();
+    const partes: string[] = [];
+    let idAtual: string | null = String(estruturaId);
+
+    while (idAtual && !visitados.has(idAtual)) {
+      visitados.add(idAtual);
+      const estrutura = estruturasPorId.get(idAtual);
+      if (!estrutura) {
+        // A referência pode existir no banco, mas ainda não ter vindo na consulta.
+        if (partes.length === 0) partes.push(`Estrutura nº ${idAtual}`);
+        break;
+      }
+
+      const tipo = (estrutura.tipoNome || estrutura.tipoCodigo || '').trim();
+      const nome = (estrutura.nome || '').trim();
+      const titulo = nome.toLocaleLowerCase('pt-BR').startsWith(tipo.toLocaleLowerCase('pt-BR'))
+        ? nome
+        : [tipo, nome].filter(Boolean).join(' ');
+      const ehDiocese = ['DIOCESE', 'ARQUIDIOCESE'].includes(estrutura.tipoCodigo);
+      const uf = ehDiocese && estrutura.ufSigla?.trim() ? `/${estrutura.ufSigla.trim()}` : '';
+      if (titulo) partes.push(`${titulo}${uf}`);
+
+      idAtual = estrutura.estruturaSuperiorId ? String(estrutura.estruturaSuperiorId) : null;
+    }
+    return partes.join(', ');
+  }
+
   nomeEstruturaEclesiastica(id: string | null | undefined): string {
     const item = this.estruturasEclesiasticas.find(estrutura => estrutura.id === id);
     return item ? `${item.tipoNome} — ${item.nome}` : (id ? `Estrutura nº ${id}` : 'Não informada');
@@ -300,6 +338,27 @@ export class IgrejasSedes implements OnInit {
     this.criando = false;
     this.filtroIgreja = '';
     ++this.detalheSeq;
+  }
+
+  /** Inicia uma nova consulta mantendo somente o país anteriormente selecionado. */
+  limparFiltros(): void {
+    if (this.pesquisando || this.salvando) return;
+
+    // Preservar paisId e a lista de UFs já carregada para esse país.
+    this.ufId = '';
+    this.municipioId = '';
+    this.subdivisaoLocalId = '';
+    this.municipios = [];
+    this.subdivisoes = [];
+    this.filtroDioceseId = '';
+    this.filtroVicariatoId = '';
+    this.filtroSetorId = '';
+    this.filtroVinculoUnidade = 'todos';
+    this.limparIgreja(); // Limpa também pesquisa por nome e seleção da igreja.
+    this.erro = '';
+
+    // O país é o único filtro preservado; recarregar a relação correspondente.
+    void this.pesquisarIgrejas();
   }
 
   async aoTrocarPais(): Promise<void> {
