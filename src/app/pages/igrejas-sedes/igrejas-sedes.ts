@@ -446,8 +446,9 @@ export class IgrejasSedes implements OnInit {
   /** Consulta as unidades em um modal, sem modificar o cadastro atualmente selecionado. */
   async visualizarUnidadesDaIgreja(igrejaId: string): Promise<void> {
     const igreja = this.igrejas.find(item => item.id === igrejaId);
-    const total = igreja ? this.totalUnidadesDaIgreja(igreja) : null;
-    if (!igreja || total === null || total <= 0 || this.pesquisando || this.salvando) return;
+    // A consulta deve funcionar também para igrejas com zero unidades,
+    // mostrando a mensagem de lista vazia no próprio modal.
+    if (!igreja || this.pesquisando || this.salvando) return;
 
     const seq = ++this.modalSeq;
     this.focoAnteriorModal = document.activeElement instanceof HTMLElement
@@ -635,24 +636,33 @@ export class IgrejasSedes implements OnInit {
     this.cepResultados = [];
     this.editando = true;
     this.cdr.detectChanges();
-    // A pesquisa pode ter sido feita só por país ou UF. Recarregar o caminho
-    // geográfico da igreja antes de disponibilizar a edição.
+    // Os IDs da localização já vêm na igreja selecionada. Portanto, as três
+    // consultas são independentes e podem ser executadas em paralelo.
+    // Quando a pesquisa já possui as opções da MESMA localização, reutilizá-las
+    // evita novas chamadas ao Backend ao abrir o formulário.
     try {
-      if (paisId) {
-        const ufs = await firstValueFrom(this.cadastro.listarUfs(paisId));
-        if (seq !== this.edicaoSeq) return;
-        this.edicaoUfs = ufs;
-      }
-      if (ufId) {
-        const municipios = await firstValueFrom(this.cadastro.listarMunicipios(ufId));
-        if (seq !== this.edicaoSeq) return;
-        this.edicaoMunicipios = municipios;
-      }
-      if (municipioId) {
-        const subdivisoes = await firstValueFrom(this.cadastro.listarSubdivisoesLocais(municipioId));
-        if (seq !== this.edicaoSeq) return;
-        this.edicaoSubdivisoes = subdivisoes;
-      }
+      const [ufs, municipios, subdivisoes] = await Promise.all([
+        paisId
+          ? (paisId === this.paisId && this.ufs.length > 0
+              ? Promise.resolve(this.ufs)
+              : firstValueFrom(this.cadastro.listarUfs(paisId)))
+          : Promise.resolve([] as UfOpcao[]),
+        ufId
+          ? (ufId === this.ufId && this.municipios.length > 0
+              ? Promise.resolve(this.municipios)
+              : firstValueFrom(this.cadastro.listarMunicipios(ufId)))
+          : Promise.resolve([] as MunicipioOpcao[]),
+        municipioId
+          ? (municipioId === this.municipioId && this.subdivisoes.length > 0
+              ? Promise.resolve(this.subdivisoes)
+              : firstValueFrom(this.cadastro.listarSubdivisoesLocais(municipioId)))
+          : Promise.resolve([] as SubdivisaoLocalOpcao[])
+      ]);
+      // Impede que uma resposta antiga substitua os dados de uma nova edição.
+      if (seq !== this.edicaoSeq) return;
+      this.edicaoUfs = [...ufs];
+      this.edicaoMunicipios = [...municipios];
+      this.edicaoSubdivisoes = [...subdivisoes];
     } catch (erro) {
       if (seq === this.edicaoSeq) this.mostrarErro(erro, 'Erro ao carregar a localização da igreja.');
     } finally { this.cdr.detectChanges(); }
@@ -822,9 +832,22 @@ export class IgrejasSedes implements OnInit {
     const subdivisao = this.subdivisoes.find(item => item.id === this.subdivisaoLocalId)?.nome ?? 'Todas as subdivisões';
     const vinculo = this.filtroVinculoUnidade === 'com' ? 'Com unidade vinculada'
       : this.filtroVinculoUnidade === 'sem' ? 'Sem unidade vinculada' : 'Todas as igrejas';
+    // Exibir no PDF os mesmos filtros eclesiásticos aplicados na consulta.
+    // Os nomes vêm do catálogo carregado, e não dos IDs dos seletores.
+    const nomeFiltroEclesiastico = (id: string, semSelecao: string): string =>
+      id
+        ? (this.estruturasEclesiasticas.find(estrutura => String(estrutura.id) === String(id))?.nome
+          ?? `Estrutura nº ${id}`)
+        : semSelecao;
+    const dioceseFiltro = nomeFiltroEclesiastico(this.filtroDioceseId, 'Todas');
+    const vicariatoFiltro = nomeFiltroEclesiastico(this.filtroVicariatoId, 'Todos');
+    const setorFiltro = nomeFiltroEclesiastico(this.filtroSetorId, 'Todos');
     const consulta = [
       `País: ${pais}`, `UF: ${uf}`, `Município: ${municipio}`,
       `Subdivisão: ${subdivisao}`, `Vínculo: ${vinculo}`,
+      `Diocese/Arquidiocese: ${dioceseFiltro}`,
+      `Vicariato: ${vicariatoFiltro}`,
+      `Setor/Forania: ${setorFiltro}`,
       ...(this.filtroIgreja.trim() ? [`Nome: ${this.filtroIgreja.trim()}`] : [])
     ];
     const data = new Date();
@@ -835,23 +858,129 @@ export class IgrejasSedes implements OnInit {
       timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
     }).format(data);
 
-    // Somente na consulta de todas as igrejas, destacar aquelas
-    // que não possuem nenhuma unidade legionária vinculada.
-    const linhas = igrejas.map((igreja, index) => {
+    // Obter o Setor/Forania efetivamente vinculado a cada igreja, sem
+    // confundir o filtro aplicado à consulta com o vínculo individual.
+    const estruturasPorId = new Map(
+      this.estruturasEclesiasticas.map(estrutura => [String(estrutura.id), estrutura])
+    );
+    const setorOuForaniaDaIgreja = (igreja: IgrejaOpcao): string => {
+      let idAtual = igreja.estruturaEclesiasticaId
+        ? String(igreja.estruturaEclesiasticaId) : '';
+      const visitados = new Set<string>();
+      while (idAtual && !visitados.has(idAtual)) {
+        visitados.add(idAtual);
+        const estrutura = estruturasPorId.get(idAtual);
+        if (!estrutura) break;
+        if (estrutura.tipoCodigo === 'SETOR' || estrutura.tipoCodigo === 'FORANIA') {
+          return estrutura.nome?.trim() || '—';
+        }
+        idAtual = estrutura.estruturaSuperiorId
+          ? String(estrutura.estruturaSuperiorId) : '';
+      }
+      return '—';
+    };
+
+    // Os dados já estão ordenados por País, UF, Município, RA e nome.
+    // A impressão usa exatamente os registros filtrados na tela; cada igreja
+    // é contabilizada uma única vez, mesmo quando possui várias unidades.
+    const linhasRelatorio: string[] = [];
+    let chaveMunicipioAnterior = '';
+    let chaveSubdivisaoAnterior = '';
+    let municipioAtual = '';
+    let subdivisaoAtual = '';
+    let ufAtual = '';
+    let totalMunicipio = 0;
+    let totalSubdivisao = 0;
+    let unidadesSubdivisao = 0;
+    let unidadesMunicipio = 0;
+    let unidadesGeral = 0;
+    let contagensAusentesSubdivisao = 0;
+    let contagensAusentesMunicipio = 0;
+    let contagensAusentesGeral = 0;
+
+    // O último campo da tabela representa unidades legionárias vinculadas.
+    // Quando a API não informa uma contagem, sinalizar em vez de assumir zero.
+    const totalizarUnidades = (quantidade: number, ausentes: number): string =>
+      `${quantidade}${ausentes ? '*' : ''}`;
+
+    const fecharSubdivisao = (): void => {
+      if (!totalSubdivisao) return;
+      linhasRelatorio.push(`<tr class="subtotal-ra"><td colspan="9">Total da RA / Subdivisão: ${escapar(subdivisaoAtual)} — ${totalSubdivisao} ${totalSubdivisao === 1 ? 'igreja/paróquia/sede' : 'igrejas/paróquias/sedes'} (${escapar(municipioAtual)} / ${escapar(ufAtual)})</td><td class="numero" title="Total de unidades legionárias vinculadas">${totalizarUnidades(unidadesSubdivisao, contagensAusentesSubdivisao)}</td></tr>`);
+      totalSubdivisao = 0;
+      unidadesSubdivisao = 0;
+      contagensAusentesSubdivisao = 0;
+    };
+
+    const fecharMunicipio = (): void => {
+      if (!totalMunicipio) return;
+      linhasRelatorio.push(`<tr class="subtotal-municipio"><td colspan="9">Total do município: ${escapar(municipioAtual)} / ${escapar(ufAtual)} — ${totalMunicipio} ${totalMunicipio === 1 ? 'igreja/paróquia/sede' : 'igrejas/paróquias/sedes'}</td><td class="numero" title="Total de unidades legionárias vinculadas">${totalizarUnidades(unidadesMunicipio, contagensAusentesMunicipio)}</td></tr>`);
+      totalMunicipio = 0;
+      unidadesMunicipio = 0;
+      contagensAusentesMunicipio = 0;
+    };
+
+    igrejas.forEach((igreja, index) => {
+      const paisIgreja = this.nomePaisDaIgreja(igreja);
+      const ufIgreja = igreja.ufSigla || igreja.ufNome || '—';
+      const municipioIgreja = igreja.municipioNome || 'Não informado';
+      const subdivisaoIgreja = igreja.subdivisaoLocalNome || 'Sem subdivisão informada';
+      // Incluir país/UF e os IDs na chave impede misturar municípios homônimos.
+      const chaveMunicipio = JSON.stringify([
+        igreja.paisId || paisIgreja, igreja.ufId || ufIgreja,
+        igreja.municipioId || municipioIgreja
+      ]);
+      const chaveSubdivisao = JSON.stringify([
+        chaveMunicipio, igreja.subdivisaoLocalId || subdivisaoIgreja
+      ]);
+
+      if (chaveMunicipioAnterior && chaveMunicipio !== chaveMunicipioAnterior) {
+        fecharSubdivisao();
+        fecharMunicipio();
+      } else if (chaveSubdivisaoAnterior && chaveSubdivisao !== chaveSubdivisaoAnterior) {
+        fecharSubdivisao();
+      }
+
+      chaveMunicipioAnterior = chaveMunicipio;
+      chaveSubdivisaoAnterior = chaveSubdivisao;
+      municipioAtual = municipioIgreja;
+      subdivisaoAtual = subdivisaoIgreja;
+      ufAtual = ufIgreja;
+      totalMunicipio++;
+      totalSubdivisao++;
+
       const totalUnidades = this.totalUnidadesDaIgreja(igreja);
+      if (totalUnidades === null) {
+        contagensAusentesSubdivisao++;
+        contagensAusentesMunicipio++;
+        contagensAusentesGeral++;
+      } else {
+        unidadesSubdivisao += totalUnidades;
+        unidadesMunicipio += totalUnidades;
+        unidadesGeral += totalUnidades;
+      }
       const semUnidade = this.filtroVinculoUnidade === 'todos' && totalUnidades === 0;
-      return `<tr${semUnidade ? ' class="sem-unidade"' : ''}>
+      linhasRelatorio.push(`<tr${semUnidade ? ' class="sem-unidade"' : ''}>
       <td class="numero">${index + 1}</td>
-      <td>${escapar(this.nomePaisDaIgreja(igreja))}</td>
-      <td>${escapar(igreja.ufSigla || igreja.ufNome || '—')}</td>
-      <td>${escapar(igreja.municipioNome || '—')}</td>
+      <td>${escapar(paisIgreja)}</td>
+      <td>${escapar(ufIgreja)}</td>
+      <td>${escapar(municipioIgreja)}</td>
       <td>${escapar(igreja.subdivisaoLocalNome || '—')}</td>
       <td class="nome">${escapar(igreja.nome)}</td>
+      <td class="setor-forania" title="${escapar(setorOuForaniaDaIgreja(igreja))}"><span>${escapar(setorOuForaniaDaIgreja(igreja))}</span></td>
       <td class="numero">${escapar(this.formatarDistanciaConselho(this.distanciaDaUnidadeParaConsulta(igreja)))}</td>
       <td class="numero">${escapar(this.formatarHorasDistanciaConselho(this.horasDaUnidadeParaConsulta(igreja)))}</td>
       <td class="numero">${escapar(totalUnidades ?? '—')}</td>
-    </tr>`;
-    }).join('');
+    </tr>`);
+    });
+
+    // Fechar o último grupo, que não possui uma próxima RA/município.
+    fecharSubdivisao();
+    fecharMunicipio();
+    linhasRelatorio.push(`<tr class="total-geral"><td colspan="9">TOTAL GERAL — ${igrejas.length} ${igrejas.length === 1 ? 'IGREJA/PARÓQUIA/SEDE' : 'IGREJAS/PARÓQUIAS/SEDES'}</td><td class="numero" title="Total de unidades legionárias vinculadas">${totalizarUnidades(unidadesGeral, contagensAusentesGeral)}</td></tr>`);
+    const linhas = linhasRelatorio.join('');
+    const avisoContagem = contagensAusentesGeral
+      ? `<div class="aviso-contagem">* Total de unidades parcialmente informado: ${contagensAusentesGeral} ${contagensAusentesGeral === 1 ? 'igreja está sem contagem' : 'igrejas estão sem contagem'} na resposta da API. Não foram consideradas como zero.</div>`
+      : '';
 
     const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
     <title>SysLegioMariae — Igrejas / Paróquias / Sedes</title>
@@ -865,14 +994,30 @@ export class IgrejasSedes implements OnInit {
       h2 { font-size: 12px; margin: 0 0 3px; }
       .filtros { display: flex; gap: 5px 13px; flex-wrap: wrap; font-size: 9px; margin: 9px 0; }
       .resumo { font-weight: 700; margin: 6px 0 8px; }
+      .aviso-contagem { font-size: 8.5px; margin-top: 5px; font-style: italic; }
       table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 8.8px; }
       thead { display: table-header-group; } tr { page-break-inside: avoid; }
       th { background: #e9edf1; color: #293e50; }
       th, td { border: 1px solid #afb7c0; padding: 5px 4px; text-align: left; overflow-wrap: anywhere; }
       tbody tr:nth-child(even) { background: #f7f8fa; }
-      th:nth-child(1) { width: 4%; } th:nth-child(2) { width: 9%; } th:nth-child(3) { width: 7%; }
-      th:nth-child(4) { width: 12%; } th:nth-child(5) { width: 12%; } th:nth-child(6) { width: 30%; }
-      th:nth-child(7) { width: 10%; } th:nth-child(8) { width: 9%; } th:nth-child(9) { width: 7%; }
+      /* Linhas consolidadas de RA, Município e total geral. */
+      tbody tr.subtotal-ra td, tbody tr.subtotal-municipio td, tbody tr.total-geral td {
+        font-weight: 700 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      tbody tr.subtotal-ra td { background: #e8edf3 !important; color: #293e50; }
+      tbody tr.subtotal-municipio td { background: #d6e1ed !important; color: #243748; }
+      tbody tr.total-geral td { background: #802329 !important; color: #ffffff !important; }
+      tbody tr.subtotal-ra td:last-child, tbody tr.subtotal-municipio td:last-child,
+      tbody tr.total-geral td:last-child { text-align: center; }
+      /* Dez colunas em A4 paisagem; a coluna Setor/Forania pode truncar. */
+      th:nth-child(1) { width: 4%; } th:nth-child(2) { width: 7%; } th:nth-child(3) { width: 5%; }
+      th:nth-child(4) { width: 10%; } th:nth-child(5) { width: 10%; } th:nth-child(6) { width: 27%; }
+      th:nth-child(7) { width: 13%; } th:nth-child(8) { width: 9%; } th:nth-child(9) { width: 8%; }
+      th:nth-child(10) { width: 7%; }
+      .setor-forania { overflow: hidden; }
+      .setor-forania span { display: block; width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
       .numero { text-align: center; } .nome { font-weight: 600; }
       .sem-unidade td { font-weight: 700; }
       /* Destaque somente na coluna do nome da igreja sem unidade. */
@@ -893,8 +1038,9 @@ export class IgrejasSedes implements OnInit {
     <div class="filtros">${consulta.map(item => `<span>${escapar(item)}</span>`).join('')}</div>
     <div class="resumo">Total de igrejas na consulta: ${igrejas.length}</div>
     <table><thead><tr><th>Nº</th><th>País</th><th>UF</th><th>Município</th><th>RA / Subdivisão</th>
-      <th>Igreja / Paróquia / Sede</th><th>Distância conselho</th><th>Tempo desloc.</th><th>Unidades</th></tr></thead>
+      <th>Igreja / Paróquia / Sede</th><th>Setor / Forania</th><th>Distância conselho</th><th>Tempo desloc.</th><th>Unidades</th></tr></thead>
     <tbody>${linhas}</tbody></table>
+    ${avisoContagem}
     <footer>Relatório gerado pelo SysLegioMariae em ${escapar(dataEmissao)} às ${escapar(horaEmissao)}h</footer>
     </body></html>`;
 

@@ -113,25 +113,21 @@
         <table class="table table-striped align-middle">
           <thead>
             <tr>
+              <th scope="col">Igreja / Paróquia / Sede (nome)</th>
+              <th scope="col">Distância ao Conselho (km)</th>
+              <th scope="col">Tempo até o Conselho</th>
               <th scope="col">País</th>
               <th scope="col">UF / Divisão Administrativa</th>
               <th scope="col">Município</th>
               <th scope="col">Subdivisão Local</th>
-              <th scope="col">Igreja / Paróquia / Sede (nome)</th>
-              <th scope="col">Distância ao Conselho (km)</th>
-              <th scope="col">Tempo até o Conselho</th>
-              <th scope="col">Unidades vinculadas</th>
-              <th scope="col" class="coluna-acao-igreja">Ações</th>
+              <th scope="col" class="coluna-acao-igreja">Ver unidades</th>
+              <th scope="col" class="coluna-acao-igreja">Editar</th>
             </tr>
           </thead>
           <tbody>
             @for (igreja of igrejasFiltradas; track igreja.id) {
               <tr [class.table-danger]="totalUnidadesDaIgreja(igreja) === 0"
                   [class.table-active]="igreja.id === igrejaId && totalUnidadesDaIgreja(igreja) !== 0">
-                <td>{{ nomePaisDaIgreja(igreja) }}</td>
-                <td>{{ igreja.ufNome || igreja.ufSigla || 'Não informada' }}</td>
-                <td>{{ igreja.municipioNome || 'Não informado' }}</td>
-                <td>{{ igreja.subdivisaoLocalNome || 'Não informada' }}</td>
                 <td [attr.title]="enderecoIdentificacaoIgreja(igreja)">
                   <strong [class.text-danger]="totalUnidadesDaIgreja(igreja) === 0">{{ igreja.nome }}</strong>
                   @if (hierarquiaEclesiasticaDaIgreja(igreja); as hierarquia) {
@@ -143,23 +139,23 @@
                 </td>
                 <td [attr.title]="igreja.unidadeReferenciaConsulta ? 'Unidade de referência: ' + igreja.unidadeReferenciaConsulta : 'Informação cadastrada na igreja'">{{ formatarDistanciaConselho(distanciaDaUnidadeParaConsulta(igreja)) }}</td>
                 <td [attr.title]="igreja.unidadeReferenciaConsulta ? 'Unidade de referência: ' + igreja.unidadeReferenciaConsulta : 'Informação cadastrada na igreja'">{{ formatarHorasDistanciaConselho(horasDaUnidadeParaConsulta(igreja)) }}</td>
-                <td>
-                  @if (totalUnidadesDaIgreja(igreja) === 0) {
-                    <strong class="text-danger">0 — Sem unidade</strong>
-                  } @else {
-                    {{ totalUnidadesDaIgreja(igreja) ?? 'Não informado' }}
-                  }
-                </td>
+                <td>{{ nomePaisDaIgreja(igreja) }}</td>
+                <td>{{ igreja.ufNome || igreja.ufSigla || 'Não informada' }}</td>
+                <td>{{ igreja.municipioNome || 'Não informado' }}</td>
+                <td>{{ igreja.subdivisaoLocalNome || 'Não informada' }}</td>
                 <td class="coluna-acao-igreja">
-                  <div class="acoes-igrejas-linha">
+                  @if ((totalUnidadesDaIgreja(igreja) ?? 0) > 0) {
                     <button type="button" class="btn btn-sm btn-outline-primary"
-                      [disabled]="pesquisando || salvando || (totalUnidadesDaIgreja(igreja) ?? 0) <= 0"
-                      [attr.title]="totalUnidadesDaIgreja(igreja) === 0 ? 'Nenhuma unidade vinculada' : (totalUnidadesDaIgreja(igreja) === null ? 'Quantidade de unidades não informada' : 'Abrir unidades vinculadas em uma janela')"
+                      [disabled]="pesquisando || salvando"
+                      title="Abrir unidades vinculadas em uma janela"
                       [attr.aria-label]="'Ver unidades vinculadas à igreja ' + igreja.nome"
                       (click)="visualizarUnidadesDaIgreja(igreja.id)">
                       <i class="bi bi-diagram-3" aria-hidden="true"></i>
                       Ver unidades
                     </button>
+                  }
+                </td>
+                <td class="coluna-acao-igreja">
                     <button type="button" class="btn btn-sm btn-outline-secondary"
                       [disabled]="pesquisando || salvando || carregandoDetalhes"
                       [attr.aria-label]="'Editar cadastro da igreja ' + igreja.nome"
@@ -168,7 +164,6 @@
                       <i class="bi bi-pencil-square" aria-hidden="true"></i>
                       Editar
                     </button>
-                  </div>
                 </td>
               </tr>
             }
@@ -177,8 +172,8 @@
       </div>
       <small class="aviso">
         Exibindo {{ igrejasFiltradas.length }} igreja(s), em ordem de País, UF, Município, Subdivisão Local e nome.
-        Linhas em vermelho indicam igrejas sem unidade vinculada. O botão "Ver unidades" fica
-        desabilitado sem vínculos e, quando disponível, abre a relação em uma janela.
+        Linhas em vermelho indicam igrejas sem unidade vinculada. O botão "Ver unidades" é exibido
+        apenas quando a API informa uma ou mais unidades vinculadas.
         Para consultar ou editar o cadastro de uma igreja, use o botão "Editar" da própria linha (conforme suas permissões).
       </small>
     }

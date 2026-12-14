@@ -147,31 +147,39 @@
 .tabela-igrejas .table td:nth-child(6),
 .tabela-igrejas .table td:nth-child(7) { white-space: nowrap; }
 
-/* Ações fixas e acessíveis, mesmo quando a tabela de consulta rola horizontalmente. */
+/* Duas colunas de ação fixas: cada uma ocupa uma posição horizontal própria.
+   Antes, ambas usavam right: 0 e Editar ocultava Ver unidades. */
+.tabela-igrejas .table { min-width: 1350px; }
 .tabela-igrejas .coluna-acao-igreja {
   position: sticky;
+  z-index: 2;
+  box-sizing: border-box;
+  vertical-align: middle;
+  white-space: nowrap;
+  background-color: var(--bs-table-bg, var(--bs-body-bg, #fff));
+}
+/* Editar é a última coluna; Ver unidades fica imediatamente à sua esquerda. */
+.tabela-igrejas .table > :is(thead, tbody) > tr > .coluna-acao-igreja:last-child {
   right: 0;
-  z-index: 1;
-  min-width: 230px;
-  background-color: var(--bs-body-bg, #fff);
+  width: 104px;
+  min-width: 104px;
+  max-width: 104px;
+}
+.tabela-igrejas .table > :is(thead, tbody) > tr > .coluna-acao-igreja:nth-last-child(2) {
+  right: 104px;
+  width: 143px;
+  min-width: 143px;
+  max-width: 143px;
   box-shadow: -7px 0 12px -12px rgba(0, 0, 0, .5);
 }
-.tabela-igrejas thead .coluna-acao-igreja { z-index: 2; }
+.tabela-igrejas thead .coluna-acao-igreja { z-index: 3; }
 .tabela-igrejas .table-striped tbody tr:nth-of-type(odd) > .coluna-acao-igreja {
   background-color: var(--bs-tertiary-bg, #f8f9fa);
 }
 .tabela-igrejas tbody tr.table-danger > .coluna-acao-igreja {
   background-color: var(--bs-danger-bg-subtle, #f8d7da);
 }
-.acoes-igrejas-linha {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  justify-content: flex-start;
-}
-.acoes-igrejas-linha .btn { white-space: nowrap; }
-@media (max-width: 700px) {
-  .tabela-igrejas .coluna-acao-igreja { min-width: 120px; }
-  .acoes-igrejas-linha { flex-direction: column; align-items: stretch; }
+.tabela-igrejas .coluna-acao-igreja .btn {
+  white-space: nowrap;
+  max-width: 100%;
 }
