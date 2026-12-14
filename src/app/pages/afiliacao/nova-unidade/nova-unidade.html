@@ -765,13 +765,22 @@
                 <i class="bi bi-geo-alt"></i>
 
                 <div>
-                  <strong>Endereço da Igreja/Paróquia</strong>
+                  <strong>Endereço da Igreja/Paróquia/Sede</strong>
                   <small>
-                    Este endereço pertence à Igreja/Paróquia selecionada.
+                    Este endereço pertence à Igreja/Paróquia/Sede selecionada.
                     A sede da unidade pode ser cadastrada separadamente abaixo.
                   </small>
                 </div>
               </div>
+
+              @if (hierarquiaEclesiasticaIgrejaSelecionada) {
+                <div class="hierarquia-eclesiastica-igreja" role="status">
+                  <i class="bi bi-diagram-3" aria-hidden="true"></i>
+                  <span><strong>Estrutura Eclesiástica:</strong>
+                    {{ hierarquiaEclesiasticaIgrejaSelecionada }}
+                  </span>
+                </div>
+              }
 
               <div class="endereco-herdado-dados">
                 <span>
@@ -1438,6 +1447,12 @@
                     {{ unidade.nome }}
                     @if (unidade.cidade) {
                       — {{ unidade.cidade }}
+                    }
+                    @if (unidade.subdivisaoLocalNome) {
+                      — RA: {{ unidade.subdivisaoLocalNome }}
+                    }
+                    @if (unidade.ufSigla || unidade.estadoRegiao) {
+                      — {{ unidade.ufSigla || unidade.estadoRegiao }}
                     }
                   </option>
                 }

@@ -640,3 +640,17 @@ input[name="novaSubdivisaoNome"] {
     font-weight: 700;
   }
 }
+
+/* Hierarquia da Igreja/Paróquia/Sede selecionada, na inclusão e na edição. */
+.hierarquia-eclesiastica-igreja {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.65rem 0;
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
+.hierarquia-eclesiastica-igreja .bi {
+  flex-shrink: 0;
+  margin-top: 0.12rem;
+}

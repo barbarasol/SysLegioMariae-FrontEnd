@@ -408,6 +408,36 @@ export class NovaUnidade implements OnInit {
     );
   }
 
+  /** Exibe o caminho eclesiástico da igreja selecionada, na inclusão e na edição
+   * da unidade. Os dados são apenas de leitura e não alteram os vínculos. */
+  get hierarquiaEclesiasticaIgrejaSelecionada(): string {
+    const estruturaId = this.igrejaSelecionada?.estruturaEclesiasticaId;
+    if (!estruturaId) return '';
+
+    const porId = new Map(this.estruturasEclesiasticas.map(item => [item.id, item]));
+    const visitados = new Set<string>();
+    const nomes: string[] = [];
+    let idAtual: string | null = estruturaId;
+    let uf = '';
+
+    while (idAtual && !visitados.has(idAtual)) {
+      visitados.add(idAtual);
+      const estrutura = porId.get(idAtual);
+      if (!estrutura) break;
+      const nome = estrutura.nome.trim();
+      if (nome) {
+        const tipo = estrutura.tipoNome?.trim() || '';
+        // Evita repetir a classificação quando o nome já contém o tipo.
+        nomes.push(tipo && !nome.toLocaleUpperCase('pt-BR').startsWith(tipo.toLocaleUpperCase('pt-BR'))
+          ? `${tipo} ${nome}` : nome);
+      }
+      if (!uf && estrutura.ufSigla?.trim()) uf = estrutura.ufSigla.trim();
+      idAtual = estrutura.estruturaSuperiorId || null;
+    }
+
+    return nomes.length ? `${nomes.join(', ')}${uf ? ' — ' + uf : ''}` : `Estrutura nº ${estruturaId}`;
+  }
+
   /** Hierarquia eclesiástica usada nos formulários de inclusão e edição da igreja. */
   get diocesesEclesiasticas(): EstruturaEclesiastica[] {
     return this.ordenarEstruturas(this.estruturasEclesiasticas.filter(item =>

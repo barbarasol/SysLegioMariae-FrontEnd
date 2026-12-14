@@ -45,6 +45,7 @@ export class Afiliacao implements OnInit {
   readonly colunasNumeros = COLUNAS_ESTRUTURA;
 
   tipoSelecionado = '';
+  filtroNomeUnidade = '';
   unidadeFiltroId = '';
   unidadeSelecionada: UnidadeEstrutura | null = null;
   // Exibição padrão: superior -> descendentes, e irmãos por UF, tipo e nome.
@@ -164,6 +165,33 @@ export class Afiliacao implements OnInit {
     this.recalcularFiltroEestrutura();
   }
 
+  /** Localiza por nome independentemente de acentos ou maiúsculas. */
+  private normalizarPesquisaUnidade(valor: string | null | undefined): string {
+    return String(valor ?? '').normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLocaleLowerCase('pt-BR').trim();
+  }
+
+  get unidadesParaSelecao(): UnidadeEstrutura[] {
+    const nome = this.normalizarPesquisaUnidade(this.filtroNomeUnidade);
+    const origem = this.tipoSelecionado ? this.unidadesDoTipo : this.unidades;
+    return origem.filter(unidade =>
+      !nome || this.normalizarPesquisaUnidade(unidade.nome).includes(nome)
+    ).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base', numeric: true }) ||
+      (a.subdivisaoLocalNome || '').localeCompare(b.subdivisaoLocalNome || '', 'pt-BR'));
+  }
+
+  /** Atualiza a própria tabela de resultados enquanto o usuário digita.
+   * A seleção de unidade continua disponível para explorar suas filiadas.
+   */
+  aoPesquisarNomeUnidade(): void {
+    if (this.unidadeFiltroId && !this.unidadesParaSelecao.some(unidade => unidade.id === this.unidadeFiltroId)) {
+      this.unidadeFiltroId = '';
+      this.unidadeSelecionada = null;
+    }
+    this.recalcularEstrutura();
+  }
+
   aoTrocarUnidade(): void {
     this.unidadeSelecionada = this.unidadeFiltroId
       ? this.unidadePorId.get(this.unidadeFiltroId) ?? null
@@ -268,6 +296,23 @@ export class Afiliacao implements OnInit {
   }
 
   private recalcularEstrutura(): void {
+    const nomePesquisado = this.normalizarPesquisaUnidade(this.filtroNomeUnidade);
+    if (nomePesquisado) {
+      // Pesquisa textual: mostrar somente as unidades correspondentes na tabela,
+      // e não apenas restringir o menu suspenso. Cada linha conserva suas ações.
+      // O tipo selecionado continua sendo respeitado.
+      const origem = this.tipoSelecionado ? this.unidadesDoTipo : this.unidades;
+      const encontrados = origem.filter(unidade =>
+        this.normalizarPesquisaUnidade(unidade.nome).includes(nomePesquisado)
+      );
+      this.estruturaVisivel = [...encontrados]
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base', numeric: true }) ||
+          this.compararPorEstado(a, b))
+        .map(unidade => ({ ...unidade, nivel: 0 }));
+      this.atualizarLinhasTabela();
+      return;
+    }
+
     if (this.unidadeFiltroId) {
       this.estruturaVisivel =
         this.achatarSubarvore(this.unidadeFiltroId);

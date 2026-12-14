@@ -30,6 +30,8 @@ export interface UnidadeResumoCadastro {
   tipo: string;
   cidade: string | null;
   estadoRegiao: string | null;
+  subdivisaoLocalNome?: string | null;
+  ufSigla?: string | null;
   unidadeSuperiorId: string | null;
   statusAprovacao: string;
 }
