@@ -39,7 +39,7 @@
                 [(ngModel)]="filtroDioceseId" (ngModelChange)="aoTrocarDiocese()">
           <option value="">Todas as dioceses</option>
           @for (diocese of diocesesDisponiveis; track diocese.id) {
-            <option [value]="diocese.id">{{ rotuloEstruturaComDiocese(diocese) }}</option>
+            <option [value]="diocese.id">{{ diocese.tipoNome }} — {{ diocese.nome }}</option>
           }
         </select>
       </div>
@@ -50,7 +50,7 @@
                 [disabled]="!filtroDioceseId">
           <option value="">Todos os vicariatos</option>
           @for (vicariato of vicariatosDisponiveis; track vicariato.id) {
-            <option [value]="vicariato.id">{{ rotuloEstruturaComDiocese(vicariato) }}</option>
+            <option [value]="vicariato.id">{{ vicariato.nome }}</option>
           }
         </select>
       </div>
@@ -58,10 +58,10 @@
         <label for="filtroSetor">Forania / Setor</label>
         <select id="filtroSetor" class="form-select" name="filtroSetor"
                 [(ngModel)]="filtroSetorId" (ngModelChange)="aoTrocarSetor()"
-                [disabled]="!filtroDioceseId">
+                [disabled]="!filtroVicariatoId">
           <option value="">Todas as foranias e setores</option>
           @for (setor of setoresDisponiveis; track setor.id) {
-            <option [value]="setor.id">{{ rotuloEstruturaComDiocese(setor) }}</option>
+            <option [value]="setor.id">{{ setor.tipoNome }} — {{ setor.nome }}</option>
           }
         </select>
       </div>
@@ -89,9 +89,18 @@
     <div class="acoes">
       <button class="btn btn-outline-primary" type="button" [disabled]="pesquisando" (click)="pesquisarIgrejas()"><i class="bi bi-arrow-clockwise"></i> Atualizar pesquisa</button>
       <button class="btn btn-outline-secondary" type="button" [disabled]="pesquisando || salvando" (click)="limparFiltros()" title="Limpa todos os filtros e mantém o país selecionado"><i class="bi bi-eraser"></i> Limpar filtros</button>
+      <button class="btn btn-outline-primary" type="button" [disabled]="pesquisando || !pesquisaExecutada" (click)="alternarDashboard()" [attr.aria-expanded]="exibirDashboard" aria-controls="dashboardIgrejas"><i class="bi bi-bar-chart-line"></i> {{ exibirDashboard ? 'Ocultar Dashboard' : 'Dashboard' }}</button>
       <button class="btn btn-outline-primary" type="button" [disabled]="pesquisando || !pesquisaExecutada || igrejasFiltradas.length === 0" (click)="imprimirIgrejas()"><i class="bi bi-printer"></i> Imprimir / PDF</button>
       <button class="btn btn-primary" type="button" [disabled]="pesquisando || salvando" (click)="iniciarNovaIgreja()"><i class="bi bi-plus-circle"></i> Nova Igreja</button>
     </div>
+    @if (exibirDashboard && pesquisaExecutada && !pesquisando) {
+      <div id="dashboardIgrejas">
+        <app-igrejas-sedes-dashboard
+          [igrejas]="igrejasFiltradas"
+          [estruturas]="estruturasEclesiasticas"
+          [filtroDescricao]="descricaoFiltroDashboard" />
+      </div>
+    }
     @if (pesquisaExecutada && !pesquisando && filtroVinculoUnidade !== 'todos') {
       <small class="aviso" role="status">
         {{ igrejasFiltradas.length }} igreja(s) {{ filtroVinculoUnidade === 'sem' ? 'sem unidade vinculada' : 'com unidade vinculada' }} no resultado da pesquisa.
@@ -218,7 +227,7 @@
                 [(ngModel)]="formulario.estruturaEclesiasticaId" [disabled]="!podeEditarEstruturaEclesiastica">
                 <option value="">Não vinculado</option>
                 @for (estrutura of estruturasAtivas; track estrutura.id) {
-                  <option [value]="estrutura.id">{{ rotuloEstruturaComDiocese(estrutura) }}</option>
+                  <option [value]="estrutura.id">{{ estrutura.tipoNome }} — {{ estrutura.nome }}{{ estrutura.ufSigla ? ' / ' + estrutura.ufSigla : '' }}</option>
                 }
               </select>
               <small class="aviso">Selecione a divisão territorial imediata. Alterações permitidas ao PLATFORM_OWNER.</small>

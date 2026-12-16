@@ -45,12 +45,11 @@ export class Afiliacao implements OnInit {
   readonly colunasNumeros = COLUNAS_ESTRUTURA;
 
   tipoSelecionado = '';
-  filtroNomeUnidade = '';
   unidadeFiltroId = '';
   unidadeSelecionada: UnidadeEstrutura | null = null;
   // Exibição padrão: superior -> descendentes, e irmãos por UF, tipo e nome.
   // A opção de visão global por UF permanece disponível no seletor.
-  modoOrdenacao: 'estado' | 'hierarquia' | 'hierarquia_tipo' = 'hierarquia';
+  modoOrdenacao: 'estado' | 'hierarquia' | 'hierarquia_tipo' = 'hierarquia_tipo';
 
   carregando = false;
   erroCarregamento = '';
@@ -165,33 +164,6 @@ export class Afiliacao implements OnInit {
     this.recalcularFiltroEestrutura();
   }
 
-  /** Localiza por nome independentemente de acentos ou maiúsculas. */
-  private normalizarPesquisaUnidade(valor: string | null | undefined): string {
-    return String(valor ?? '').normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLocaleLowerCase('pt-BR').trim();
-  }
-
-  get unidadesParaSelecao(): UnidadeEstrutura[] {
-    const nome = this.normalizarPesquisaUnidade(this.filtroNomeUnidade);
-    const origem = this.tipoSelecionado ? this.unidadesDoTipo : this.unidades;
-    return origem.filter(unidade =>
-      !nome || this.normalizarPesquisaUnidade(unidade.nome).includes(nome)
-    ).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base', numeric: true }) ||
-      (a.subdivisaoLocalNome || '').localeCompare(b.subdivisaoLocalNome || '', 'pt-BR'));
-  }
-
-  /** Atualiza a própria tabela de resultados enquanto o usuário digita.
-   * A seleção de unidade continua disponível para explorar suas filiadas.
-   */
-  aoPesquisarNomeUnidade(): void {
-    if (this.unidadeFiltroId && !this.unidadesParaSelecao.some(unidade => unidade.id === this.unidadeFiltroId)) {
-      this.unidadeFiltroId = '';
-      this.unidadeSelecionada = null;
-    }
-    this.recalcularEstrutura();
-  }
-
   aoTrocarUnidade(): void {
     this.unidadeSelecionada = this.unidadeFiltroId
       ? this.unidadePorId.get(this.unidadeFiltroId) ?? null
@@ -296,23 +268,6 @@ export class Afiliacao implements OnInit {
   }
 
   private recalcularEstrutura(): void {
-    const nomePesquisado = this.normalizarPesquisaUnidade(this.filtroNomeUnidade);
-    if (nomePesquisado) {
-      // Pesquisa textual: mostrar somente as unidades correspondentes na tabela,
-      // e não apenas restringir o menu suspenso. Cada linha conserva suas ações.
-      // O tipo selecionado continua sendo respeitado.
-      const origem = this.tipoSelecionado ? this.unidadesDoTipo : this.unidades;
-      const encontrados = origem.filter(unidade =>
-        this.normalizarPesquisaUnidade(unidade.nome).includes(nomePesquisado)
-      );
-      this.estruturaVisivel = [...encontrados]
-        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base', numeric: true }) ||
-          this.compararPorEstado(a, b))
-        .map(unidade => ({ ...unidade, nivel: 0 }));
-      this.atualizarLinhasTabela();
-      return;
-    }
-
     if (this.unidadeFiltroId) {
       this.estruturaVisivel =
         this.achatarSubarvore(this.unidadeFiltroId);
@@ -532,6 +487,139 @@ export class Afiliacao implements OnInit {
     if (km && horas) return `Do conselho superior tem ${km} km em ${horas} h`;
     if (km) return `Do conselho superior tem ${km} km`;
     return `Do conselho superior leva ${horas} h`;
+  }
+
+  /** Gera um relatório independente da tela e fiel aos filtros e à ordenação atuais. */
+  imprimirConsolidacao(): void {
+    if (this.carregando || this.linhasTabela.length === 0) return;
+
+    // A janela precisa ser aberta diretamente no clique para não ser bloqueada.
+    const janela = window.open('', '_blank');
+    if (!janela) {
+      this.toastService.erro('O navegador bloqueou a janela. Permita pop-ups para imprimir o relatório.');
+      return;
+    }
+
+    const escapar = (valor: unknown): string => String(valor ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+    const tipoSelecionado = this.tipoSelecionado
+      ? this.nomeTipo(this.tipoSelecionado) : 'Todas as unidades';
+    const unidadeSelecionada = this.unidadeSelecionada?.nome ?? 'Todas as unidades';
+    const ordenacoes: Record<string, string> = {
+      estado: 'UF + nome (alfabética)',
+      hierarquia: 'Superior → filiados → UF → conselho → nome',
+      hierarquia_tipo: 'Superior → filiados → conselho/praesidium → UF → nome'
+    };
+    const ordenacao = ordenacoes[this.modoOrdenacao] ?? this.modoOrdenacao;
+    const dataImpressao = new Date().toLocaleString('pt-BR');
+    const cabecalhos = this.colunasNumeros.map(coluna =>
+      `<th title="${escapar(coluna.rotulo)}">${escapar(coluna.rotulo)}</th>`
+    ).join('');
+    const unidadesImpressas = this.linhasTabela.filter(linha => linha.tipo === 'unidade').length;
+
+    const linhas = this.linhasTabela.map(linha => {
+      const numeros = this.colunasNumeros.map(coluna =>
+        `<td class="num">${escapar(this.formatarQuantidade(linha.valores[coluna.chave]))}</td>`
+      ).join('');
+
+      if (linha.tipo !== 'unidade' || !linha.unidade) {
+        const geral = linha.tipo === 'geral';
+        const rotulo = geral ? 'TOTAL GERAL DAS UFs' : `SUBTOTAL ${linha.uf ?? ''}`;
+        return `<tr class="${geral ? 'total-geral' : 'subtotal'}">
+          <th>${escapar(rotulo)}<div class="detalhe">${escapar(linha.fontes)} relatórios independentes contabilizados</div></th>
+          ${numeros}<td class="situacao" colspan="2">Dados disponíveis</td>
+        </tr>`;
+      }
+
+      const unidade = linha.unidade;
+      const local = [unidade.ufSigla || unidade.estadoRegiao || '-',
+        unidade.cidade || '-', unidade.subdivisaoLocalNome || 'Subdivisão não informada'].join(' — ');
+      const referencia = unidade.unidadeSuperiorId ? this.referenciaConselhoDaLinha(unidade) : null;
+      const competencia = unidade.numeros
+        ? `Números: ${unidade.numeros.mes}/${unidade.numeros.ano} · ${unidade.numeros.status}`
+        : 'Números ainda não informados no período';
+      const recuo = Math.max(0, Math.min(Number(unidade.nivel) || 0, 8)) * 3;
+      return `<tr>
+        <th class="identificacao" style="padding-left:${recuo + 2}mm">
+          <span class="tipo">${escapar(unidade.tipoNome)} ${escapar(this.numeroOrdemDaUnidade(unidade))}</span>
+          <strong>${escapar(unidade.nome)}</strong>
+          <div class="detalhe">${escapar(local)}</div>
+          ${referencia ? `<div class="detalhe">${escapar(referencia)}</div>` : ''}
+          <div class="detalhe">${escapar(competencia)}</div>
+        </th>${numeros}
+        <td class="situacao">${escapar(unidade.statusAprovacao)}</td>
+      </tr>`;
+    }).join('\n');
+
+    const documento = `<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Consolidação quantitativa — SysLegioMariae</title>
+<style>
+  @page { size: A3 landscape; margin: 9mm 7mm 11mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; margin: 0; color: #262326; font-size: 8pt; }
+  .topo { border-bottom: 2px solid #8c282f; padding-bottom: 4mm; margin-bottom: 3mm; display: flex; align-items: flex-start; gap: 5mm; }
+  .topo img { width: auto; height: 16mm; max-width: 16mm; object-fit: contain; flex: 0 0 auto; }
+  .topo-conteudo { flex: 1; }
+  h1 { margin: 0 0 1mm; font-size: 15pt; color: #7e252b; }
+  .subtitulo { font-size: 9pt; font-weight: 700; }
+  .metadados { font-size: 8pt; margin-top: 2mm; line-height: 1.5; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 6.9pt; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  th, td { border: 1px solid #c9cbd0; padding: 1.5mm .7mm; vertical-align: middle; overflow-wrap: anywhere; }
+  thead th { background: #e8ecf2; color: #622027; font-size: 6pt; text-align: center; }
+  thead th:first-child { width: 25%; text-align: left; }
+  thead th:last-child { width: 7%; }
+  tbody th { text-align: left; font-weight: 400; }
+  tbody tr:nth-child(even):not(.subtotal):not(.total-geral) { background: #f7f8fa; }
+  .tipo { color: #812b33; font-size: 6.5pt; font-weight: 700; display: block; }
+  .identificacao strong { display: block; margin: .6mm 0; font-size: 7.8pt; }
+  .detalhe { font-size: 6.2pt; color: #545961; line-height: 1.3; }
+  .num { text-align: center; font-variant-numeric: tabular-nums; }
+  .situacao { text-align: center; font-size: 6pt; }
+  .subtotal th, .subtotal td { background: #dce6ee; font-weight: 700; }
+  .total-geral th, .total-geral td { background: #7f2931; color: #fff; font-weight: 700; }
+  .total-geral .detalhe { color: #fff; }
+  .nota { font-size: 7pt; line-height: 1.4; margin-top: 3mm; }
+  .rodape { color: #545961; font-size: 7pt; margin-top: 2mm; border-top: 1px solid #ccc; padding-top: 2mm; }
+  .acoes-print { margin: 12px 0; }
+  .acoes-print button { cursor: pointer; border: 1px solid #8c282f; background: #8c282f; color: white; border-radius: 5px; padding: 8px 16px; }
+  @media print { .acoes-print { display: none; } body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+  @media screen { body { padding: 14px; } table { min-width: 1350px; } .tabela-area { overflow-x: auto; } }
+</style></head><body>
+<div class="acoes-print"><button type="button" onclick="window.print()">Imprimir / Salvar PDF</button></div>
+<header class="topo">
+  <img src="${escapar(window.location.origin)}/relatorios/Vexillum_Legionis.jpg" alt="Vexillum Legio Mariae">
+  <div class="topo-conteudo">
+    <h1>Conselhos–Praesidia</h1>
+    <div class="subtitulo">Estrutura — Consolidação quantitativa | SysLegioMariae</div>
+    <div class="metadados">
+      <b>Tipo:</b> ${escapar(tipoSelecionado)} &nbsp;|&nbsp;
+      <b>Unidade:</b> ${escapar(unidadeSelecionada)} &nbsp;|&nbsp;
+      <b>Organização:</b> ${escapar(ordenacao)}<br>
+      <b>Gerado em:</b> ${escapar(dataImpressao)} &nbsp;|&nbsp;
+      <b>Unidades exibidas:</b> ${unidadesImpressas}
+    </div>
+  </div>
+</header>
+<div class="tabela-area"><table>
+  <thead><tr><th>CONSELHO / PRAESIDIUM</th>${cabecalhos}<th>Status</th></tr></thead>
+  <tbody>${linhas}</tbody>
+</table></div>
+<p class="nota">— indica campo sem informação. “Tot Praesidia” utiliza o total declarado pela unidade.
+Os subtotais somam relatórios independentes por UF sem duplicar subordinados. Regia, Senatus e Concilium
+podem abranger mais de uma UF e não integram os subtotais estaduais.</p>
+<footer class="rodape">Relatório de consulta cadastral — SysLegioMariae</footer>
+</body></html>`;
+
+    janela.document.open();
+    janela.document.write(documento);
+    janela.document.close();
+    janela.focus();
   }
 
   formatarQuantidade(numero: number | null): string {

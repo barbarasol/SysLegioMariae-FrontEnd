@@ -43,44 +43,25 @@
       </div>
 
       <div class="filter-field">
-        <label for="nomeUnidadeFiltro">Pesquisar pelo nome da unidade</label>
-        <input id="nomeUnidadeFiltro" class="form-control" type="search"
-          name="nomeUnidadeFiltro" [(ngModel)]="filtroNomeUnidade"
-          (ngModelChange)="aoPesquisarNomeUnidade()"
-          placeholder="Digite parte do nome para filtrar a tabela abaixo" autocomplete="off" />
-        @if (filtroNomeUnidade.trim()) {
-          <small class="campo-ajuda" role="status">
-            {{ estruturaVisivel.length }} unidade(s) encontrada(s). Use o lápis na linha para editar.
-          </small>
-        }
-      </div>
-
-      <div class="filter-field">
         <label for="unidadeFiltro">Unidade</label>
         <select
           id="unidadeFiltro"
           class="form-select"
           [(ngModel)]="unidadeFiltroId"
           (ngModelChange)="aoTrocarUnidade()"
+          [disabled]="!tipoSelecionado"
         >
           <option value="">
             @if (tipoSelecionado) {
               Todas de {{ nomeTipo(tipoSelecionado) }}
             } @else {
-              Todas as unidades
+              Selecione o tipo primeiro
             }
           </option>
-          @for (unidade of unidadesParaSelecao; track unidade.id) {
-            <option [value]="unidade.id">
-              {{ unidade.nome }}
-              @if (unidade.subdivisaoLocalNome) { — {{ unidade.subdivisaoLocalNome }} }
-              @if (unidade.ufSigla) { — {{ unidade.ufSigla }} }
-            </option>
+          @for (unidade of unidadesDoTipo; track unidade.id) {
+            <option [value]="unidade.id">{{ unidade.nome }}</option>
           }
         </select>
-        @if (filtroNomeUnidade && unidadesParaSelecao.length === 0) {
-          <small class="campo-ajuda">Nenhuma unidade encontrada com esse nome.</small>
-        }
       </div>
     </div>
   </div>
@@ -95,15 +76,21 @@
           conselhos com seus subordinados.
         </p>
       </div>
-      <div>
+      <div class="quadro-acoes-impressao">
+        <button type="button" class="btn btn-outline-primary botao-impressao-estrutura"
+                (click)="imprimirConsolidacao()"
+                [disabled]="carregando || linhasTabela.length === 0"
+                title="Imprimir ou salvar a consolidação quantitativa em PDF">
+          <i class="bi bi-printer" aria-hidden="true"></i> Impressão
+        </button>
         <label for="modoOrdenacaoEstrutura">Organizar estrutura</label>
         <select id="modoOrdenacaoEstrutura" class="form-select"
                 name="modoOrdenacaoEstrutura"
                 [(ngModel)]="modoOrdenacao"
                 (ngModelChange)="aoTrocarOrdenacao()">
-          <option value="estado">UF + Nome (alfabética)</option>
-          <option value="hierarquia">Superior → filiados → UF → conselho → nome</option>
           <option value="hierarquia_tipo">Superior → filiados → conselho/praesidium → UF → nome</option>
+          <option value="hierarquia">Superior → filiados → UF → conselho → nome</option>
+          <option value="estado">UF + Nome (alfabética)</option>
         </select>
       </div>
     </div>

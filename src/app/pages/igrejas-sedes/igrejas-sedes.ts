@@ -12,6 +12,7 @@ import { ToastService } from '../../services/toast.service';
 import { EstruturaEclesiasticaService } from '../../services/estrutura-eclesiastica.service';
 import { EstruturaEclesiastica } from '../../models/estrutura-eclesiastica.model';
 import { Breadcrumb, ItemBreadcrumb } from '../../components/breadcrumb/breadcrumb';
+import { IgrejasSedesDashboard } from '../igrejas-sedes-dashboard/igrejas-sedes-dashboard';
 
 type FormularioIgreja = {
   nome: string; padre: string; paisId: string; ufId: string; municipioId: string;
@@ -25,7 +26,7 @@ type FormularioIgreja = {
 @Component({
   selector: 'app-igrejas-sedes',
   standalone: true,
-  imports: [FormsModule, Breadcrumb],
+  imports: [FormsModule, Breadcrumb, IgrejasSedesDashboard],
   templateUrl: './igrejas-sedes.html',
   styleUrl: './igrejas-sedes.scss'
 })
@@ -58,6 +59,7 @@ export class IgrejasSedes implements OnInit {
   editando = false;
   criando = false;
   pesquisaExecutada = false;
+  exibirDashboard = false;
   pesquisando = false;
   carregandoDetalhes = false;
   salvando = false;
@@ -159,6 +161,32 @@ export class IgrejasSedes implements OnInit {
     return [endereco || 'Endereço não informado', local, cep].filter(Boolean).join(' — ');
   }
 
+  alternarDashboard(): void {
+    this.exibirDashboard = !this.exibirDashboard;
+  }
+
+  get descricaoFiltroDashboard(): string {
+    const partes: string[] = [];
+    const diocese = this.estruturasEclesiasticas.find(e => String(e.id) === this.filtroDioceseId);
+    const vicariato = this.estruturasEclesiasticas.find(e => String(e.id) === this.filtroVicariatoId);
+    const setor = this.estruturasEclesiasticas.find(e => String(e.id) === this.filtroSetorId);
+    const pais = this.paises.find(e => String(e.id) === this.paisId);
+    const uf = this.ufs.find(e => String(e.id) === this.ufId);
+    const municipio = this.municipios.find(e => String(e.id) === this.municipioId);
+    const subdivisao = this.subdivisoes.find(e => String(e.id) === this.subdivisaoLocalId);
+    if (pais) partes.push(pais.nome);
+    if (uf) partes.push(uf.sigla || uf.nome);
+    if (municipio) partes.push(municipio.nome);
+    if (subdivisao) partes.push(subdivisao.nome);
+    if (diocese) partes.push(diocese.nome);
+    if (vicariato) partes.push(vicariato.nome);
+    if (setor) partes.push(setor.nome);
+    if (this.filtroIgreja.trim()) partes.push(`Nome contém: ${this.filtroIgreja.trim()}`);
+    if (this.filtroVinculoUnidade === 'com') partes.push('Com unidade legionária');
+    if (this.filtroVinculoUnidade === 'sem') partes.push('Sem unidade legionária');
+    return partes.join(' • ') || 'Todas as localidades e estruturas disponíveis';
+  }
+
   get igrejasFiltradas(): IgrejaOpcao[] {
     const filtro = this.normalizar(this.filtroIgreja);
     const comparar = (a: string, b: string): number =>
@@ -196,13 +224,10 @@ export class IgrejasSedes implements OnInit {
   }
 
   get setoresDisponiveis(): EstruturaEclesiastica[] {
-    // Algumas dioceses (Formosa, Uruaçu) possuem foranias diretamente
-    // subordinadas à Diocese, sem um Vicariato intermediário.
-    const estruturaPaiId = this.filtroVicariatoId || this.filtroDioceseId;
-    if (!estruturaPaiId) return [];
+    if (!this.filtroVicariatoId) return [];
     return this.ordenarEstruturas(this.estruturasEclesiasticas.filter(e =>
       e.ativo && ['FORANIA', 'SETOR'].includes(e.tipoCodigo) &&
-      this.estruturaPertenceAoRamo(e.id, estruturaPaiId) && e.id !== estruturaPaiId));
+      this.estruturaPertenceAoRamo(e.id, this.filtroVicariatoId) && e.id !== this.filtroVicariatoId));
   }
 
   private ordenarEstruturas(estruturas: EstruturaEclesiastica[]): EstruturaEclesiastica[] {
@@ -259,31 +284,6 @@ export class IgrejasSedes implements OnInit {
   get estruturasAtivas(): EstruturaEclesiastica[] {
     return this.estruturasEclesiasticas.filter(estrutura => estrutura.ativo)
       .sort((a,b) => a.tipoNome.localeCompare(b.tipoNome, 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR'));
-  }
-
-  /**
-   * Apresenta a Diocese/Arquidiocese de origem em qualquer nível do seletor.
-   * Resolve a cadeia de pais pelo ID, sem depender de nomes ou da UF selecionada.
-   */
-  rotuloEstruturaComDiocese(estrutura: EstruturaEclesiastica): string {
-    const titulo = `${estrutura.tipoNome || estrutura.tipoCodigo} — ${estrutura.nome}`;
-    const ehRaiz = ['DIOCESE', 'ARQUIDIOCESE'].includes(estrutura.tipoCodigo);
-    if (ehRaiz) return `${titulo}${estrutura.ufSigla ? ' / ' + estrutura.ufSigla : ''}`;
-
-    const porId = new Map(this.estruturasEclesiasticas.map(e => [String(e.id), e]));
-    const visitados = new Set<string>([String(estrutura.id)]);
-    let idPai = estrutura.estruturaSuperiorId ? String(estrutura.estruturaSuperiorId) : '';
-    while (idPai && !visitados.has(idPai)) {
-      visitados.add(idPai);
-      const pai = porId.get(idPai);
-      if (!pai) break;
-      if (['DIOCESE', 'ARQUIDIOCESE'].includes(pai.tipoCodigo)) {
-        const uf = pai.ufSigla || estrutura.ufSigla;
-        return `${titulo} — ${pai.nome}${uf ? ' / ' + uf : ''}`;
-      }
-      idPai = pai.estruturaSuperiorId ? String(pai.estruturaSuperiorId) : '';
-    }
-    return `${titulo}${estrutura.ufSigla ? ' / ' + estrutura.ufSigla : ''}`;
   }
 
   igrejasSuperioresDisponiveis(): IgrejaOpcao[] {

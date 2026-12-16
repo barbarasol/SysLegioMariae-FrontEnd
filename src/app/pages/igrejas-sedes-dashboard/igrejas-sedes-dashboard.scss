@@ -1,0 +1,26 @@
+.dashboard { margin: 16px 0 24px; padding: 20px; border: 1px solid #dedede; border-radius: 12px; background: #fff; }
+.dashboard-cabecalho h3 { font-size: 1.18rem; margin: 0 0 6px; color: #7e2528; }
+.dashboard-cabecalho p, .dashboard-aviso { color: #6c757d; font-size: .85rem; margin: 8px 0; }
+.indicadores { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin: 18px 0; }
+.indicador { display:flex; flex-direction:column; gap: 8px; padding: 16px; border: 1px solid #e5e0e0; border-radius: 9px; background:#faf8f8; }
+.indicador strong { font-size: 1.7rem; line-height: 1; color: #7e2528; }
+.indicador span { font-size: .84rem; color: #555; }
+.dashboard-grade { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.dashboard-cartao { border: 1px solid #e6e6e6; border-radius: 9px; padding: 15px; margin-bottom: 14px; min-width:0; }
+.dashboard-cartao h4 { margin: 0 0 14px; font-size:1rem; font-weight:700; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.barra-linha { margin: 0 0 12px; }
+.barra-rotulo { display:flex; justify-content:space-between; font-size:.87rem; margin-bottom: 4px; }
+.barra-fundo { height: 12px; border-radius: 20px; overflow: hidden; background: #eee; }
+.barra-preenchimento { height:100%; border-radius:20px; background:#8c2930; }
+.barra-preenchimento.uf-fisica { background:#4e7486; }
+.dashboard-rolagem { overflow-x:auto; }
+.resumo-vinculos { display:flex; flex-wrap:wrap; gap: 12px 24px; }
+@media (max-width: 950px) { .indicadores {grid-template-columns:repeat(2,minmax(0,1fr));} .dashboard-grade {grid-template-columns:1fr;} }
+@media (max-width: 550px) { .indicadores {grid-template-columns:1fr;} .dashboard {padding:12px;} }
+@media print { .dashboard {border:0;padding:0;} .dashboard-cartao, .indicador {break-inside:avoid;} }
+
+.dashboard-cabecalho { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+.dashboard-imprimir { flex-shrink:0; white-space:nowrap; }
+@media (max-width:650px) { .dashboard-cabecalho { flex-direction:column; } }
+@media print { .dashboard-imprimir { display:none !important; } }
