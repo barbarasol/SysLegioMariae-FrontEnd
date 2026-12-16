@@ -196,10 +196,13 @@ export class IgrejasSedes implements OnInit {
   }
 
   get setoresDisponiveis(): EstruturaEclesiastica[] {
-    if (!this.filtroVicariatoId) return [];
+    // Algumas dioceses (Formosa, Uruaçu) possuem foranias diretamente
+    // subordinadas à Diocese, sem um Vicariato intermediário.
+    const estruturaPaiId = this.filtroVicariatoId || this.filtroDioceseId;
+    if (!estruturaPaiId) return [];
     return this.ordenarEstruturas(this.estruturasEclesiasticas.filter(e =>
       e.ativo && ['FORANIA', 'SETOR'].includes(e.tipoCodigo) &&
-      this.estruturaPertenceAoRamo(e.id, this.filtroVicariatoId) && e.id !== this.filtroVicariatoId));
+      this.estruturaPertenceAoRamo(e.id, estruturaPaiId) && e.id !== estruturaPaiId));
   }
 
   private ordenarEstruturas(estruturas: EstruturaEclesiastica[]): EstruturaEclesiastica[] {
@@ -256,6 +259,31 @@ export class IgrejasSedes implements OnInit {
   get estruturasAtivas(): EstruturaEclesiastica[] {
     return this.estruturasEclesiasticas.filter(estrutura => estrutura.ativo)
       .sort((a,b) => a.tipoNome.localeCompare(b.tipoNome, 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR'));
+  }
+
+  /**
+   * Apresenta a Diocese/Arquidiocese de origem em qualquer nível do seletor.
+   * Resolve a cadeia de pais pelo ID, sem depender de nomes ou da UF selecionada.
+   */
+  rotuloEstruturaComDiocese(estrutura: EstruturaEclesiastica): string {
+    const titulo = `${estrutura.tipoNome || estrutura.tipoCodigo} — ${estrutura.nome}`;
+    const ehRaiz = ['DIOCESE', 'ARQUIDIOCESE'].includes(estrutura.tipoCodigo);
+    if (ehRaiz) return `${titulo}${estrutura.ufSigla ? ' / ' + estrutura.ufSigla : ''}`;
+
+    const porId = new Map(this.estruturasEclesiasticas.map(e => [String(e.id), e]));
+    const visitados = new Set<string>([String(estrutura.id)]);
+    let idPai = estrutura.estruturaSuperiorId ? String(estrutura.estruturaSuperiorId) : '';
+    while (idPai && !visitados.has(idPai)) {
+      visitados.add(idPai);
+      const pai = porId.get(idPai);
+      if (!pai) break;
+      if (['DIOCESE', 'ARQUIDIOCESE'].includes(pai.tipoCodigo)) {
+        const uf = pai.ufSigla || estrutura.ufSigla;
+        return `${titulo} — ${pai.nome}${uf ? ' / ' + uf : ''}`;
+      }
+      idPai = pai.estruturaSuperiorId ? String(pai.estruturaSuperiorId) : '';
+    }
+    return `${titulo}${estrutura.ufSigla ? ' / ' + estrutura.ufSigla : ''}`;
   }
 
   igrejasSuperioresDisponiveis(): IgrejaOpcao[] {

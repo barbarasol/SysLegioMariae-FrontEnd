@@ -39,7 +39,7 @@
                 [(ngModel)]="filtroDioceseId" (ngModelChange)="aoTrocarDiocese()">
           <option value="">Todas as dioceses</option>
           @for (diocese of diocesesDisponiveis; track diocese.id) {
-            <option [value]="diocese.id">{{ diocese.tipoNome }} — {{ diocese.nome }}</option>
+            <option [value]="diocese.id">{{ rotuloEstruturaComDiocese(diocese) }}</option>
           }
         </select>
       </div>
@@ -50,7 +50,7 @@
                 [disabled]="!filtroDioceseId">
           <option value="">Todos os vicariatos</option>
           @for (vicariato of vicariatosDisponiveis; track vicariato.id) {
-            <option [value]="vicariato.id">{{ vicariato.nome }}</option>
+            <option [value]="vicariato.id">{{ rotuloEstruturaComDiocese(vicariato) }}</option>
           }
         </select>
       </div>
@@ -58,10 +58,10 @@
         <label for="filtroSetor">Forania / Setor</label>
         <select id="filtroSetor" class="form-select" name="filtroSetor"
                 [(ngModel)]="filtroSetorId" (ngModelChange)="aoTrocarSetor()"
-                [disabled]="!filtroVicariatoId">
+                [disabled]="!filtroDioceseId">
           <option value="">Todas as foranias e setores</option>
           @for (setor of setoresDisponiveis; track setor.id) {
-            <option [value]="setor.id">{{ setor.tipoNome }} — {{ setor.nome }}</option>
+            <option [value]="setor.id">{{ rotuloEstruturaComDiocese(setor) }}</option>
           }
         </select>
       </div>
@@ -218,7 +218,7 @@
                 [(ngModel)]="formulario.estruturaEclesiasticaId" [disabled]="!podeEditarEstruturaEclesiastica">
                 <option value="">Não vinculado</option>
                 @for (estrutura of estruturasAtivas; track estrutura.id) {
-                  <option [value]="estrutura.id">{{ estrutura.tipoNome }} — {{ estrutura.nome }}{{ estrutura.ufSigla ? ' / ' + estrutura.ufSigla : '' }}</option>
+                  <option [value]="estrutura.id">{{ rotuloEstruturaComDiocese(estrutura) }}</option>
                 }
               </select>
               <small class="aviso">Selecione a divisão territorial imediata. Alterações permitidas ao PLATFORM_OWNER.</small>
