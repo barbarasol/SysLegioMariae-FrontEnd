@@ -15,7 +15,7 @@
   } @else {
     <div class="indicadores">
       <article class="indicador"><strong>{{ resultado.total | number:'1.0-0' }}</strong><span>Estabelecimentos</span></article>
-      <article class="indicador"><strong>{{ resultado.dioceses | number:'1.0-0' }}</strong><span>Dioceses / Arquidioceses / Ordinariados</span></article>
+      <article class="indicador"><strong>{{ resultado.dioceses | number:'1.0-0' }}</strong><span>Circunscrições principais representadas</span></article>
       <article class="indicador"><strong>{{ resultado.subdivisoes | number:'1.0-0' }}</strong><span>Subdivisões com estabelecimentos</span></article>
       <article class="indicador"><strong>{{ resultado.semEstrutura | number:'1.0-0' }}</strong><span>Sem hierarquia identificada</span></article>
     </div>
@@ -31,7 +31,7 @@
         </table>
       </section>
       <section class="dashboard-cartao">
-        <h4>Distribuição por UF da sede eclesiástica</h4>
+        <h4>Distribuição por UF da sede — vínculo principal</h4>
         @for (item of resultado.porUfSede; track item.nome) {
           <div class="barra-linha"><div class="barra-rotulo"><span>{{ item.nome }}</span><strong>{{ item.quantidade }}</strong></div>
             <div class="barra-fundo"><div class="barra-preenchimento" [style.width.%]="item.percentual"></div></div>
@@ -50,14 +50,28 @@
     </div>
 
     <section class="dashboard-cartao">
-      <h4>Quantitativo por Diocese / Arquidiocese</h4>
+      <h4>Quantitativo por circunscrição principal</h4>
       <div class="dashboard-rolagem"><table class="table table-striped table-sm">
-        <thead><tr><th>Diocese / Arquidiocese</th><th>UF da sede</th><th class="num">Estabelecimentos</th></tr></thead>
+        <thead><tr><th>Circunscrição principal</th><th>UF da sede</th><th class="num">Estabelecimentos vinculados</th></tr></thead>
         <tbody>@for (item of resultado.porDiocese; track item.id) {
           <tr><td>{{ item.nome }}</td><td>{{ item.uf }}</td><td class="num">{{ item.quantidade }}</td></tr>
         }</tbody>
-        <tfoot><tr><th colspan="2">Total com diocese identificada</th><th class="num">{{ resultado.total - resultado.semEstrutura }}</th></tr></tfoot>
+        <tfoot><tr><th colspan="2">Total de vínculos com circunscrições principais</th><th class="num">{{ resultado.totalVinculosCircunscricoes }}</th></tr></tfoot>
       </table></div>
+      <p class="dashboard-aviso">A contagem inclui vínculos principais e adicionais. Uma igreja vinculada a duas circunscrições participa das duas linhas, mas continua sendo um único estabelecimento no total geral ({{ resultado.total }}).</p>
+    </section>
+
+    <section class="dashboard-cartao">
+      <h4>Vínculos eclesiásticos por circunscrição e UF física</h4>
+      <div class="dashboard-rolagem"><table class="table table-striped table-sm">
+        <thead><tr><th>Circunscrição</th><th>UF da sede</th><th>UF da igreja</th>
+          <th class="num">Estabelecimentos</th><th class="num">Adicionais</th></tr></thead>
+        <tbody>@for (item of resultado.porCircunscricaoUf; track item.id) {
+          <tr><td>{{ item.nome }}</td><td>{{ item.ufSede }}</td><td>{{ item.ufFisica }}</td>
+            <td class="num">{{ item.quantidade }}</td><td class="num">{{ item.adicionais }}</td></tr>
+        }</tbody>
+      </table></div>
+      <p class="dashboard-aviso">Inclui vínculos principais e adicionais. A mesma igreja pode constar em duas circunscrições; a soma das linhas não equivale ao total de estabelecimentos únicos. A UF da igreja é sua localização física.</p>
     </section>
 
     <section class="dashboard-cartao">

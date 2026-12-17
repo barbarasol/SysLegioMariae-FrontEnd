@@ -1002,7 +1002,7 @@ export class IgrejasSedes implements OnInit {
         visitados.add(idAtual);
         const estrutura = estruturasPorId.get(idAtual);
         if (!estrutura) break;
-        if (estrutura.tipoCodigo === 'SETOR' || estrutura.tipoCodigo === 'FORANIA') {
+        if (estrutura.tipoCodigo === 'SETOR' || estrutura.tipoCodigo === 'FORANIA' || estrutura.tipoCodigo === 'ORDINARIADO_MILITAR') {
           return estrutura.nome?.trim() || '—';
         }
         idAtual = estrutura.estruturaSuperiorId
@@ -1170,7 +1170,7 @@ export class IgrejasSedes implements OnInit {
     <div class="filtros">${consulta.map(item => `<span>${escapar(item)}</span>`).join('')}</div>
     <div class="resumo">Total de igrejas na consulta: ${igrejas.length}</div>
     <table><thead><tr><th>Nº</th><th>País</th><th>UF</th><th>Município</th><th>RA / Subdivisão</th>
-      <th>Igreja / Paróquia / Sede</th><th>Setor / Forania</th><th>Distância conselho</th><th>Tempo desloc.</th><th>Unidades</th></tr></thead>
+      <th>Igreja / Paróquia / Sede</th><th>Setor / Forania / Ordinariado</th><th>Distância conselho</th><th>Tempo desloc.</th><th>Unidades</th></tr></thead>
     <tbody>${linhas}</tbody></table>
     ${avisoContagem}
     <footer>Relatório gerado pelo SysLegioMariae em ${escapar(dataEmissao)} às ${escapar(horaEmissao)}h</footer>

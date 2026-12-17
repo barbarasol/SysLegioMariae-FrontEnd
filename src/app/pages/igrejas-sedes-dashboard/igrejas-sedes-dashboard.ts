@@ -3,17 +3,20 @@ import { Component, Input } from '@angular/core';
 import { IgrejaOpcao } from '../../services/cadastro-unidade.service';
 import { EstruturaEclesiastica } from '../../models/estrutura-eclesiastica.model';
 
-type IgrejaComEstrutura = IgrejaOpcao & { estruturaEclesiasticaId?: string | null };
+type IgrejaComEstrutura = IgrejaOpcao & { estruturaEclesiasticaId?: string | null; estruturaEclesiasticaAdicionalId?: string | null };
 type Estatistica = { nome: string; quantidade: number; percentual: number };
 type LinhaDiocese = { id: string; nome: string; uf: string; quantidade: number };
+type LinhaCircunscricaoUf = { id: string; nome: string; ufSede: string; ufFisica: string; quantidade: number; adicionais: number };
 type ResultadoDashboard = {
   total: number;
   dioceses: number;
+  totalVinculosCircunscricoes: number;
   subdivisoes: number;
   categorias: Estatistica[];
   porUfSede: Estatistica[];
   porUfFisica: Estatistica[];
   porDiocese: LinhaDiocese[];
+  porCircunscricaoUf: LinhaCircunscricaoUf[];
   semEstrutura: number;
   comUnidade: number;
   semUnidade: number;
@@ -126,7 +129,7 @@ export class IgrejasSedesDashboard {
 </div><div id="logo-ausente" class="logotipo-ausente">Vexillum não localizado em public/relatorios/Vexillum_Legionis.jpg.</div></header>
 <div class="indicadores">
   <div class="indicador"><strong>${numero(resumo.total)}</strong><span>Estabelecimentos</span></div>
-  <div class="indicador"><strong>${numero(resumo.dioceses)}</strong><span>Dioceses / Arquidioceses representadas</span></div>
+  <div class="indicador"><strong>${numero(resumo.dioceses)}</strong><span>Circunscrições principais representadas</span></div>
   <div class="indicador"><strong>${numero(resumo.subdivisoes)}</strong><span>Subdivisões com estabelecimentos</span></div>
   <div class="indicador"><strong>${numero(resumo.semEstrutura)}</strong><span>Sem hierarquia identificada</span></div>
 </div>
@@ -137,15 +140,22 @@ export class IgrejasSedesDashboard {
       <tfoot><tr><th>Total</th><th class="num">${numero(resumo.total)}</th><th class="num">${resumo.total ? '100%' : '0%'}</th></tr></tfoot>
     </table>
   </section>
-  <section><h2>Distribuição por UF da sede eclesiástica</h2>${barras(resumo.porUfSede, '')}
+  <section><h2>Distribuição por UF da sede — vínculo principal</h2>${barras(resumo.porUfSede, '')}
     <h2 style="margin-top:14px">UF física dos estabelecimentos</h2>${barras(resumo.porUfFisica, 'fisica')}
   </section>
 </div>
-<section><h2>Quantitativo por Diocese / Arquidiocese</h2>
-  <table><thead><tr><th>Diocese / Arquidiocese</th><th>UF da sede</th><th class="num">Estabelecimentos</th></tr></thead>
+<section><h2>Quantitativo por circunscrição principal</h2>
+  <table><thead><tr><th>Circunscrição principal</th><th>UF da sede</th><th class="num">Estabelecimentos vinculados</th></tr></thead>
     <tbody>${linhasDioceses}</tbody>
-    <tfoot><tr><th colspan="2">Total com diocese identificada</th><th class="num">${numero(resumo.total - resumo.semEstrutura)}</th></tr></tfoot>
+    <tfoot><tr><th colspan="2">Total de vínculos com circunscrições principais</th><th class="num">${numero(resumo.totalVinculosCircunscricoes)}</th></tr></tfoot>
   </table>
+  <p class="nota">Inclui vínculos principais e adicionais. Uma mesma igreja pode contribuir para duas circunscrições distintas; o total de estabelecimentos únicos permanece ${numero(resumo.total)}.</p>
+</section>
+<section><h2>Vínculos eclesiásticos por circunscrição e UF física</h2>
+  <table><thead><tr><th>Circunscrição</th><th>UF da sede</th><th>UF do estabelecimento</th><th class="num">Estabelecimentos</th><th class="num">Vínculos adicionais</th></tr></thead>
+    <tbody>${resumo.porCircunscricaoUf.map(item => `<tr><td>${escapar(item.nome)}</td><td>${escapar(item.ufSede)}</td><td>${escapar(item.ufFisica)}</td><td class="num">${numero(item.quantidade)}</td><td class="num">${numero(item.adicionais)}</td></tr>`).join('')}</tbody>
+  </table>
+  <p class="nota">Esta tabela inclui vínculos principais e adicionais. Uma igreja com duas circunscrições distintas é contabilizada uma vez em cada vínculo, portanto a soma pode superar o total de estabelecimentos únicos. A UF física identifica onde fica a igreja, não a sede da circunscrição.</p>
 </section>
 <section><h2>Vínculo com unidades legionárias</h2>
   <div class="vinculos">
@@ -205,6 +215,7 @@ export class IgrejasSedesDashboard {
   get resultado(): ResultadoDashboard {
     const porId = new Map(this.estruturas.map(e => [String(e.id), e]));
     const dioceses = new Map<string, LinhaDiocese>();
+    const circunscricoesUf = new Map<string, LinhaCircunscricaoUf>();
     const subdivisoes = new Set<string>();
     const categorias = new Map<string, number>();
     const ufSede = new Map<string, number>();
@@ -213,6 +224,21 @@ export class IgrejasSedesDashboard {
     let comUnidade = 0;
     let semUnidade = 0;
     let semContagem = 0;
+
+    // Busca a circunscrição principal, sem confundir município da igreja com UF da sede.
+    const encontrarRaiz = (idOriginal: string | null | undefined, contarSubdivisoes: boolean): EstruturaEclesiastica | undefined => {
+      let id = idOriginal ? String(idOriginal) : '';
+      const visitados = new Set<string>();
+      while (id && !visitados.has(id)) {
+        visitados.add(id);
+        const e = porId.get(id);
+        if (!e) break;
+        if (['DIOCESE', 'ARQUIDIOCESE', 'ORDINARIADO_MILITAR'].includes(e.tipoCodigo)) return e;
+        if (contarSubdivisoes) subdivisoes.add(id);
+        id = e.estruturaSuperiorId ? String(e.estruturaSuperiorId) : '';
+      }
+      return undefined;
+    };
 
     for (const igreja of this.igrejas as IgrejaComEstrutura[]) {
       const categoria = this.categoria(igreja.nome);
@@ -225,37 +251,48 @@ export class IgrejasSedesDashboard {
       else if (totalUnidades > 0) comUnidade++;
       else semUnidade++;
 
-      let id = igreja.estruturaEclesiasticaId ? String(igreja.estruturaEclesiasticaId) : '';
-      const visitados = new Set<string>();
-      let principal: EstruturaEclesiastica | undefined;
-      while (id && !visitados.has(id)) {
-        visitados.add(id);
-        const e = porId.get(id);
-        if (!e) break;
-        if (e.tipoCodigo === 'DIOCESE' || e.tipoCodigo === 'ARQUIDIOCESE' || e.tipoCodigo === 'ORDINARIADO_MILITAR') {
-          principal = e;
-          break;
+      const principal = encontrarRaiz(igreja.estruturaEclesiasticaId, true);
+      const adicional = encontrarRaiz(igreja.estruturaEclesiasticaAdicionalId, false);
+      // A contagem das circunscrições é feita depois de combinar os vínculos.
+      // Uma igreja aparece UMA vez em cada circunscrição, mesmo quando ambos
+      // os campos apontam para níveis da mesma hierarquia.
+      if (principal) {
+        const uf = (principal.ufSigla || 'Não informada').toUpperCase();
+        ufSede.set(uf, (ufSede.get(uf) || 0) + 1);
+      }
+
+      // Cada estabelecimento entra UMA vez por circunscrição, mesmo que os dois
+      // campos apontem a níveis diferentes da mesma hierarquia eclesiástica.
+      const vinculacoes = new Map<string, { raiz: EstruturaEclesiastica; adicional: boolean }>();
+      if (principal) vinculacoes.set(String(principal.id), { raiz: principal, adicional: false });
+      if (adicional && !vinculacoes.has(String(adicional.id))) {
+        vinculacoes.set(String(adicional.id), { raiz: adicional, adicional: true });
+      }
+      if (vinculacoes.size === 0) semEstrutura++;
+      for (const vinculo of vinculacoes.values()) {
+        const raiz = vinculo.raiz;
+        const idRaiz = String(raiz.id);
+        const linhaDiocese = dioceses.get(idRaiz);
+        if (linhaDiocese) linhaDiocese.quantidade++;
+        else dioceses.set(idRaiz, {
+          id: idRaiz, nome: raiz.nome, uf: raiz.ufSigla || 'Não informada', quantidade: 1
+        });
+        const chave = `${raiz.id}:${ufIgreja}`;
+        const linha = circunscricoesUf.get(chave);
+        if (linha) {
+          linha.quantidade++;
+          if (vinculo.adicional) linha.adicionais++;
+        } else {
+          circunscricoesUf.set(chave, {
+            id: chave, nome: raiz.nome, ufSede: raiz.ufSigla || 'Não informada',
+            ufFisica: ufIgreja, quantidade: 1, adicionais: vinculo.adicional ? 1 : 0
+          });
         }
-        subdivisoes.add(id);
-        id = e.estruturaSuperiorId ? String(e.estruturaSuperiorId) : '';
       }
-      if (!principal) {
-        semEstrutura++;
-        continue;
-      }
-      const chave = String(principal.id);
-      const atual = dioceses.get(chave);
-      if (atual) atual.quantidade++;
-      else dioceses.set(chave, {
-        id: chave,
-        nome: principal.nome,
-        uf: principal.ufSigla || 'Não informada',
-        quantidade: 1
-      });
-      const uf = (principal.ufSigla || 'Não informada').toUpperCase();
-      ufSede.set(uf, (ufSede.get(uf) || 0) + 1);
     }
     const total = this.igrejas.length;
+    const totalVinculosCircunscricoes = [...dioceses.values()]
+      .reduce((soma, linha) => soma + linha.quantidade, 0);
     const mapear = (dados: Map<string, number>): Estatistica[] =>
       [...dados].map(([nome, quantidade]) => ({
         nome, quantidade, percentual: total ? (quantidade * 100 / total) : 0
@@ -264,11 +301,13 @@ export class IgrejasSedesDashboard {
     return {
       total,
       dioceses: dioceses.size,
+      totalVinculosCircunscricoes,
       subdivisoes: subdivisoes.size,
       categorias: mapear(categorias),
       porUfSede: mapear(ufSede),
       porUfFisica: mapear(ufFisica),
       porDiocese: [...dioceses.values()].sort((a, b) => b.quantidade - a.quantidade || a.nome.localeCompare(b.nome, 'pt-BR')),
+      porCircunscricaoUf: [...circunscricoesUf.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR') || a.ufFisica.localeCompare(b.ufFisica, 'pt-BR')),
       semEstrutura, comUnidade, semUnidade, semContagem,
       percentualSemUnidade: (comUnidade + semUnidade) > 0
         ? (semUnidade * 100) / (comUnidade + semUnidade) : 0
