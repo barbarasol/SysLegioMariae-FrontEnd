@@ -232,7 +232,7 @@ export class IgrejasSedesDashboard {
         visitados.add(id);
         const e = porId.get(id);
         if (!e) break;
-        if (e.tipoCodigo === 'DIOCESE' || e.tipoCodigo === 'ARQUIDIOCESE') {
+        if (e.tipoCodigo === 'DIOCESE' || e.tipoCodigo === 'ARQUIDIOCESE' || e.tipoCodigo === 'ORDINARIADO_MILITAR') {
           principal = e;
           break;
         }

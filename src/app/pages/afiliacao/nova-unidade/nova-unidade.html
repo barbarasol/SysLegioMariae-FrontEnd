@@ -828,9 +828,30 @@
                   <input class="form-control" name="edicaoIgrejaNome" maxlength="180"
                          [(ngModel)]="igrejaEdicao.nome" [disabled]="salvandoEdicaoParoquia">
                 </div>
+                <!-- Pesquisa opcional pelo nome e por qualquer ancestral do vínculo. -->
+                <div class="full-width">
+                  <label for="buscaEstruturaEdicaoIgreja">Pesquisar vínculo eclesiástico</label>
+                  <input id="buscaEstruturaEdicaoIgreja" class="form-control mb-2" type="search"
+                    name="buscaEstruturaEdicaoIgreja" [(ngModel)]="buscaEstruturaEdicao"
+                    placeholder="Ex.: Ordinariado Militar, Setor IV, Forania..."
+                    [disabled]="salvandoEdicaoParoquia || !podeEditarEstruturaEclesiastica" />
+                  <select class="form-select" name="estruturaBuscaEdicaoIgreja"
+                    [ngModel]="igrejaEdicao.estruturaEclesiasticaId"
+                    (ngModelChange)="selecionarEstruturaDiretaIgreja('edicao', $event)"
+                    [disabled]="salvandoEdicaoParoquia || !podeEditarEstruturaEclesiastica">
+                    <option value="">Não vinculado</option>
+                    @for (item of estruturasPesquisadasIgreja('edicao'); track item.id) {
+                      <option [value]="item.id">{{ caminhoCompletoEstruturaIgreja(item.id) }}</option>
+                    }
+                  </select>
+                  @if (igrejaEdicao.estruturaEclesiasticaId) {
+                    <small class="campo-ajuda d-block">Selecionado: {{ caminhoCompletoEstruturaIgreja(igrejaEdicao.estruturaEclesiasticaId) }}</small>
+                  }
+                  <small class="campo-ajuda d-block">É possível usar a pesquisa ou os campos hierárquicos abaixo. O ID gravado será o da estrutura escolhida.</small>
+                </div>
                 <!-- Vínculos eclesiásticos: preservam o mesmo modelo usado em Igrejas/Sedes. -->
                 <div class="full-width">
-                  <label>Diocese / Arquidiocese</label>
+                  <label>Diocese / Arquidiocese / Ordinariado</label>
                   <select class="form-select" name="edicaoDioceseEclesiastica"
                     [(ngModel)]="edicaoDioceseId" (ngModelChange)="aoMudarHierarquiaIgreja('edicao', 'diocese')"
                     [disabled]="salvandoEdicaoParoquia || !podeEditarEstruturaEclesiastica">
@@ -864,6 +885,30 @@
                 </div>
                 <div class="full-width">
                   <small class="campo-ajuda">O vínculo registrado será o nível mais específico selecionado. Alterações permitidas ao PLATFORM_OWNER.</small>
+                </div>
+                <div class="full-width">
+                  <label>Vínculo eclesiástico adicional (opcional)</label>
+                  <select class="form-select" name="edicaoEstruturaEclesiasticaAdicional"
+                    [(ngModel)]="igrejaEdicao.estruturaEclesiasticaAdicionalId"
+                    [disabled]="salvandoEdicaoParoquia || !podeEditarEstruturaEclesiastica">
+                    <option value="">Nenhum vínculo adicional</option>
+                    @for (item of estruturasAdicionaisDisponiveis; track item.id) {
+                      <option [value]="item.id" [disabled]="item.id === igrejaEdicao.estruturaEclesiasticaId">{{ item.tipoNome }} — {{ item.nome }}</option>
+                    }
+                  </select>
+                  <small class="campo-ajuda">Permite preservar o vínculo territorial e associar o Ordinariado Militar, sem alterar a Igreja superior.</small>
+                </div>
+                <div class="full-width">
+                  <label>Vínculo eclesiástico adicional (opcional)</label>
+                  <select class="form-select" name="novaEstruturaEclesiasticaAdicional"
+                    [(ngModel)]="novaParoquia.estruturaEclesiasticaAdicionalId"
+                    [disabled]="salvandoParoquia || !podeEditarEstruturaEclesiastica">
+                    <option value="">Nenhum vínculo adicional</option>
+                    @for (item of estruturasAdicionaisDisponiveis; track item.id) {
+                      <option [value]="item.id" [disabled]="item.id === novaParoquia.estruturaEclesiasticaId">{{ item.tipoNome }} — {{ item.nome }}</option>
+                    }
+                  </select>
+                  <small class="campo-ajuda">Permite preservar o vínculo territorial e associar o Ordinariado Militar, sem alterar a Igreja superior.</small>
                 </div>
                 <div class="full-width">
                   <label>Igreja / Paróquia superior (para capelas ou sedes vinculadas)</label>
@@ -1104,9 +1149,29 @@
                   >
                 </div>
 
+                <!-- Pesquisa opcional, sem remover os campos existentes. -->
+                <div class="full-width">
+                  <label for="buscaEstruturaNovaIgreja">Pesquisar vínculo eclesiástico</label>
+                  <input id="buscaEstruturaNovaIgreja" class="form-control mb-2" type="search"
+                    name="buscaEstruturaNovaIgreja" [(ngModel)]="buscaEstruturaNova"
+                    placeholder="Ex.: Ordinariado Militar, Forania, Diocese..."
+                    [disabled]="salvandoParoquia || !podeEditarEstruturaEclesiastica" />
+                  <select class="form-select" name="estruturaBuscaNovaIgreja"
+                    [ngModel]="novaParoquia.estruturaEclesiasticaId"
+                    (ngModelChange)="selecionarEstruturaDiretaIgreja('nova', $event)"
+                    [disabled]="salvandoParoquia || !podeEditarEstruturaEclesiastica">
+                    <option value="">Não vinculado</option>
+                    @for (item of estruturasPesquisadasIgreja('nova'); track item.id) {
+                      <option [value]="item.id">{{ caminhoCompletoEstruturaIgreja(item.id) }}</option>
+                    }
+                  </select>
+                  @if (novaParoquia.estruturaEclesiasticaId) {
+                    <small class="campo-ajuda d-block">Selecionado: {{ caminhoCompletoEstruturaIgreja(novaParoquia.estruturaEclesiasticaId) }}</small>
+                  }
+                </div>
                 <!-- Vínculos eclesiásticos: preservam o mesmo modelo usado em Igrejas/Sedes. -->
                 <div class="full-width">
-                  <label>Diocese / Arquidiocese</label>
+                  <label>Diocese / Arquidiocese / Ordinariado</label>
                   <select class="form-select" name="novaDioceseEclesiastica"
                     [(ngModel)]="novaDioceseId" (ngModelChange)="aoMudarHierarquiaIgreja('nova', 'diocese')"
                     [disabled]="salvandoParoquia || !podeEditarEstruturaEclesiastica">

@@ -46,6 +46,8 @@ export class Afiliacao implements OnInit {
 
   tipoSelecionado = '';
   unidadeFiltroId = '';
+  unidadeFiliadaFiltroId = '';
+  unidadesFiliadasDaMae: UnidadeEstrutura[] = [];
   unidadeSelecionada: UnidadeEstrutura | null = null;
   // Exibição padrão: superior -> descendentes, e irmãos por UF, tipo e nome.
   // A opção de visão global por UF permanece disponível no seletor.
@@ -160,6 +162,8 @@ export class Afiliacao implements OnInit {
 
   aoTrocarTipo(): void {
     this.unidadeFiltroId = '';
+    this.unidadeFiliadaFiltroId = '';
+    this.unidadesFiliadasDaMae = [];
     this.unidadeSelecionada = null;
     this.recalcularFiltroEestrutura();
   }
@@ -169,6 +173,40 @@ export class Afiliacao implements OnInit {
       ? this.unidadePorId.get(this.unidadeFiltroId) ?? null
       : null;
 
+    this.unidadeFiliadaFiltroId = '';
+    this.atualizarOpcoesFiliadas();
+    this.recalcularEstrutura();
+  }
+
+  /** Atualiza as opções ao selecionar a unidade mãe. */
+  private atualizarOpcoesFiliadas(): void {
+    this.unidadesFiliadasDaMae = this.unidadeFiltroId
+      ? [...(this.filhosPorPai.get(this.unidadeFiltroId) ?? [])]
+          .sort((a, b) => {
+            // Primeiro o tipo de conselho/unidade (Comitium, Curia, Praesidium...);
+            // dentro de cada tipo, ordem alfabética pelo nome, sem agrupar por UF.
+            const tipo = this.indiceTipo(a.tipo) - this.indiceTipo(b.tipo);
+            if (tipo !== 0) return tipo;
+            const nomeTipo = (a.tipoNome || a.tipo).localeCompare(
+              b.tipoNome || b.tipo, 'pt-BR', { sensitivity: 'base' }
+            );
+            if (nomeTipo !== 0) return nomeTipo;
+            const nome = a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base' });
+            if (nome !== 0) return nome;
+            const uf = (a.ufSigla || a.estadoRegiao || '').localeCompare(
+              b.ufSigla || b.estadoRegiao || '', 'pt-BR', { sensitivity: 'base' }
+            );
+            return uf || a.id.localeCompare(b.id);
+          })
+      : [];
+  }
+
+  /** Sem filiada escolhida, o resultado mantém todas as filiadas diretas. */
+  aoTrocarFiliada(): void {
+    if (this.unidadeFiliadaFiltroId &&
+        !this.unidadesFiliadasDaMae.some(item => item.id === this.unidadeFiliadaFiltroId)) {
+      this.unidadeFiliadaFiltroId = '';
+    }
     this.recalcularEstrutura();
   }
 
@@ -255,6 +293,7 @@ export class Afiliacao implements OnInit {
     for (const lista of this.filhosPorPai.values()) {
       lista.sort((a, b) => this.compararEstrutura(a, b));
     }
+    this.atualizarOpcoesFiliadas();
   }
 
   private recalcularFiltroEestrutura(): void {
@@ -363,28 +402,18 @@ export class Afiliacao implements OnInit {
     this.atualizarLinhasTabela();
   }
 
+  /** Mantém a unidade mãe na tabela e filtra somente suas filiadas diretas. */
   private achatarSubarvore(id: string): UnidadeLinha[] {
     const raiz = this.unidadePorId.get(id);
+    if (!raiz) return [];
 
-    if (!raiz) {
-      return [];
-    }
-
-    const linhas: UnidadeLinha[] = [
-      { ...raiz, nivel: 0 }
-    ];
-
-    // Ao selecionar uma unidade superior, apresentar somente suas filiadas
-    // DIRETAS. Os descendentes das filiadas (Curiae, Praesidia etc.) não
-    // devem aparecer nesta consulta. A expansão recursiva permanece ativa
-    // somente na visualização geral da estrutura, sem unidade selecionada.
+    const linhas: UnidadeLinha[] = [{ ...raiz, nivel: 0 }];
     const filiadasDiretas = [...(this.filhosPorPai.get(raiz.id) ?? [])]
       .sort((a, b) => this.compararEstrutura(a, b));
-
     for (const filiada of filiadasDiretas) {
+      if (this.unidadeFiliadaFiltroId && filiada.id !== this.unidadeFiliadaFiltroId) continue;
       linhas.push({ ...filiada, nivel: 1 });
     }
-
     return linhas;
   }
 
@@ -467,7 +496,6 @@ export class Afiliacao implements OnInit {
     const distancia = this.distanciaConselhoDaLinha(unidade);
     const tempo = this.horasDistanciaConselhoDaLinha(unidade);
     if (!distancia && !tempo) return null;
-
     let km: string | null = null;
     if (distancia) {
       const numero = Number(distancia.replace(',', '.'));
@@ -475,7 +503,6 @@ export class Afiliacao implements OnInit {
         ? numero.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
         : distancia;
     }
-
     let horas: string | null = null;
     if (tempo) {
       const correspondencia = tempo.match(/^(\d{1,3}):(\d{2})(?::\d{2})?$/);
@@ -483,31 +510,28 @@ export class Afiliacao implements OnInit {
         ? `${correspondencia[1].padStart(2, '0')}:${correspondencia[2]}`
         : tempo;
     }
-
     if (km && horas) return `Do conselho superior tem ${km} km em ${horas} h`;
     if (km) return `Do conselho superior tem ${km} km`;
     return `Do conselho superior leva ${horas} h`;
   }
 
-  /** Gera um relatório independente da tela e fiel aos filtros e à ordenação atuais. */
+  /** Imprime os dados exibidos na tabela, respeitando a unidade filiada. */
   imprimirConsolidacao(): void {
     if (this.carregando || this.linhasTabela.length === 0) return;
-
-    // A janela precisa ser aberta diretamente no clique para não ser bloqueada.
     const janela = window.open('', '_blank');
     if (!janela) {
       this.toastService.erro('O navegador bloqueou a janela. Permita pop-ups para imprimir o relatório.');
       return;
     }
-
     const escapar = (valor: unknown): string => String(valor ?? '')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
-
-    const tipoSelecionado = this.tipoSelecionado
-      ? this.nomeTipo(this.tipoSelecionado) : 'Todas as unidades';
+    const tipoSelecionado = this.tipoSelecionado ? this.nomeTipo(this.tipoSelecionado) : 'Todas as unidades';
     const unidadeSelecionada = this.unidadeSelecionada?.nome ?? 'Todas as unidades';
+    const filiadaSelecionada = this.unidadesFiliadasDaMae.find(
+      item => item.id === this.unidadeFiliadaFiltroId
+    )?.nome ?? 'Todas as filiadas diretas';
     const ordenacoes: Record<string, string> = {
       estado: 'UF + nome (alfabética)',
       hierarquia: 'Superior → filiados → UF → conselho → nome',
@@ -519,12 +543,10 @@ export class Afiliacao implements OnInit {
       `<th title="${escapar(coluna.rotulo)}">${escapar(coluna.rotulo)}</th>`
     ).join('');
     const unidadesImpressas = this.linhasTabela.filter(linha => linha.tipo === 'unidade').length;
-
     const linhas = this.linhasTabela.map(linha => {
       const numeros = this.colunasNumeros.map(coluna =>
         `<td class="num">${escapar(this.formatarQuantidade(linha.valores[coluna.chave]))}</td>`
       ).join('');
-
       if (linha.tipo !== 'unidade' || !linha.unidade) {
         const geral = linha.tipo === 'geral';
         const rotulo = geral ? 'TOTAL GERAL DAS UFs' : `SUBTOTAL ${linha.uf ?? ''}`;
@@ -533,7 +555,6 @@ export class Afiliacao implements OnInit {
           ${numeros}<td class="situacao" colspan="2">Dados disponíveis</td>
         </tr>`;
       }
-
       const unidade = linha.unidade;
       const local = [unidade.ufSigla || unidade.estadoRegiao || '-',
         unidade.cidade || '-', unidade.subdivisaoLocalNome || 'Subdivisão não informada'].join(' — ');
@@ -553,7 +574,6 @@ export class Afiliacao implements OnInit {
         <td class="situacao">${escapar(unidade.statusAprovacao)}</td>
       </tr>`;
     }).join('\n');
-
     const documento = `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>Consolidação quantitativa — SysLegioMariae</title>
@@ -599,7 +619,8 @@ export class Afiliacao implements OnInit {
     <div class="subtitulo">Estrutura — Consolidação quantitativa | SysLegioMariae</div>
     <div class="metadados">
       <b>Tipo:</b> ${escapar(tipoSelecionado)} &nbsp;|&nbsp;
-      <b>Unidade:</b> ${escapar(unidadeSelecionada)} &nbsp;|&nbsp;
+      <b>Unidade mãe:</b> ${escapar(unidadeSelecionada)} &nbsp;|&nbsp;
+      <b>Unidade filiada:</b> ${escapar(filiadaSelecionada)} &nbsp;|&nbsp;
       <b>Organização:</b> ${escapar(ordenacao)}<br>
       <b>Gerado em:</b> ${escapar(dataImpressao)} &nbsp;|&nbsp;
       <b>Unidades exibidas:</b> ${unidadesImpressas}
@@ -615,7 +636,6 @@ Os subtotais somam relatórios independentes por UF sem duplicar subordinados. R
 podem abranger mais de uma UF e não integram os subtotais estaduais.</p>
 <footer class="rodape">Relatório de consulta cadastral — SysLegioMariae</footer>
 </body></html>`;
-
     janela.document.open();
     janela.document.write(documento);
     janela.document.close();

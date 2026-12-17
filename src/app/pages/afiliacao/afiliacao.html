@@ -43,7 +43,7 @@
       </div>
 
       <div class="filter-field">
-        <label for="unidadeFiltro">Unidade</label>
+        <label for="unidadeFiltro">Unidade mãe</label>
         <select
           id="unidadeFiltro"
           class="form-select"
@@ -60,6 +60,19 @@
           </option>
           @for (unidade of unidadesDoTipo; track unidade.id) {
             <option [value]="unidade.id">{{ unidade.nome }}</option>
+          }
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="unidadeFiliadaFiltro">Unidade filiada</label>
+        <select id="unidadeFiliadaFiltro" class="form-select"
+          name="unidadeFiliadaFiltro"
+          [(ngModel)]="unidadeFiliadaFiltroId"
+          (ngModelChange)="aoTrocarFiliada()"
+          [disabled]="!unidadeFiltroId">
+          <option value="">Todas as filiadas</option>
+          @for (filiada of unidadesFiliadasDaMae; track filiada.id) {
+            <option [value]="filiada.id">{{ filiada.tipoNome }} — {{ filiada.nome }} — {{ filiada.ufSigla || filiada.estadoRegiao || '-' }}</option>
           }
         </select>
       </div>
@@ -86,8 +99,7 @@
         <label for="modoOrdenacaoEstrutura">Organizar estrutura</label>
         <select id="modoOrdenacaoEstrutura" class="form-select"
                 name="modoOrdenacaoEstrutura"
-                [(ngModel)]="modoOrdenacao"
-                (ngModelChange)="aoTrocarOrdenacao()">
+                [(ngModel)]="modoOrdenacao" (ngModelChange)="aoTrocarOrdenacao()">
           <option value="hierarquia_tipo">Superior → filiados → conselho/praesidium → UF → nome</option>
           <option value="hierarquia">Superior → filiados → UF → conselho → nome</option>
           <option value="estado">UF + Nome (alfabética)</option>
@@ -126,6 +138,9 @@
                           {{ linha.unidade.cidade || '-' }} —
                           {{ linha.unidade.subdivisaoLocalNome || 'SUBDIVISÃO NÃO INFORMADA' }}
                         </small>
+                        @if (linha.unidade.unidadeSuperiorId && referenciaConselhoDaLinha(linha.unidade); as referenciaConselho) {
+                          <small class="referencia-numeros">{{ referenciaConselho }}</small>
+                        }
                         @if (linha.unidade.unidadeSuperiorId && referenciaConselhoDaLinha(linha.unidade); as referenciaConselho) {
                           <small class="referencia-numeros">{{ referenciaConselho }}</small>
                         }

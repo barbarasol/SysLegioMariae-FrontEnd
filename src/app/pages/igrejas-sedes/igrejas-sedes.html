@@ -34,7 +34,7 @@
       </div>
       <!-- Filtros eclesiásticos em cascata, independentes dos filtros geográficos. -->
       <div class="campo">
-        <label for="filtroDiocese">Diocese / Arquidiocese</label>
+        <label for="filtroDiocese">Diocese / Arquidiocese / Ordinariado</label>
         <select id="filtroDiocese" class="form-select" name="filtroDiocese"
                 [(ngModel)]="filtroDioceseId" (ngModelChange)="aoTrocarDiocese()">
           <option value="">Todas as dioceses</option>
@@ -144,6 +144,12 @@
                       <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>{{ hierarquia }}
                     </div>
                   }
+                  @if (temVinculoAdicionalDaIgreja(igreja)) {
+                    <div class="small" [attr.title]="'Vínculo eclesiástico adicional: ' + vinculoAdicionalDaIgreja(igreja)">
+                      <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>
+                      <strong>Vínculo adicional:</strong> {{ vinculoAdicionalDaIgreja(igreja) }}
+                    </div>
+                  }
                   <div class="aviso">{{ enderecoIdentificacaoIgreja(igreja) }}</div>
                 </td>
                 <td [attr.title]="igreja.unidadeReferenciaConsulta ? 'Unidade de referência: ' + igreja.unidadeReferenciaConsulta : 'Informação cadastrada na igreja'">{{ formatarDistanciaConselho(distanciaDaUnidadeParaConsulta(igreja)) }}</td>
@@ -196,7 +202,8 @@
       </div>
       @if (!editando && igrejaSelecionada) {
         <div class="detalhes">
-          <div><strong>Estrutura Eclesiástica</strong><span>{{ nomeEstruturaEclesiastica(igrejaSelecionada.estruturaEclesiasticaId) }}</span></div>
+          <div><strong>Estrutura Eclesiástica</strong><span>{{ igrejaSelecionada.estruturaEclesiasticaId ? caminhoEstruturaEclesiastica(igrejaSelecionada.estruturaEclesiasticaId) : 'Não vinculado' }}</span></div>
+          <div><strong>Vínculo eclesiástico adicional</strong><span>{{ vinculoAdicionalDaIgreja(igrejaSelecionada) }}</span></div>
           <div><strong>Igreja / Paróquia superior</strong><span>{{ nomeIgrejaSuperior(igrejaSelecionada.igrejaSuperiorId) }}</span></div>
           <div><strong>Responsável / Padre</strong><span>{{ igrejaSelecionada.padre || 'Não informado' }}</span></div>
           <div><strong>CEP / Código Postal</strong><span>{{ igrejaSelecionada.codigoPostal || 'Não informado' }}</span></div>
@@ -222,15 +229,60 @@
             <div class="campo"><label>UF / Divisão Administrativa *</label><select class="form-select" name="edUf" [(ngModel)]="formulario.ufId" (ngModelChange)="aoTrocarUfEdicao()" required><option value="">Selecione</option>@for (uf of edicaoUfs; track uf.id) { <option [value]="uf.id">{{ uf.nome }}</option> }</select></div>
             <div class="campo"><label>Município / Localidade *</label><select class="form-select" name="edMunicipio" [(ngModel)]="formulario.municipioId" (ngModelChange)="aoTrocarMunicipioEdicao()" required><option value="">Selecione</option>@for (m of edicaoMunicipios; track m.id) { <option [value]="m.id">{{ m.nome }}</option> }</select></div>
             <div class="campo"><label>Subdivisão Local</label><select class="form-select" name="edSubdivisao" [(ngModel)]="formulario.subdivisaoLocalId"><option value="">Não informada / Não se aplica</option>@for (ra of edicaoSubdivisoes; track ra.id) { <option [value]="ra.id">{{ ra.nome }}</option> }</select></div>
-            <div class="campo largura-total"><label for="edEstruturaEclesiastica">Vínculo eclesiástico — Diocese / Vicariato / Forania / Setor</label>
-              <select id="edEstruturaEclesiastica" class="form-select" name="edEstruturaEclesiastica"
-                [(ngModel)]="formulario.estruturaEclesiasticaId" [disabled]="!podeEditarEstruturaEclesiastica">
-                <option value="">Não vinculado</option>
-                @for (estrutura of estruturasAtivas; track estrutura.id) {
-                  <option [value]="estrutura.id">{{ estrutura.tipoNome }} — {{ estrutura.nome }}{{ estrutura.ufSigla ? ' / ' + estrutura.ufSigla : '' }}</option>
+            <div class="campo largura-total">
+              <label for="edEstruturaEclesiasticaBusca">Vínculo eclesiástico — Diocese / Arquidiocese / Ordinariado / Vicariato / Forania / Setor</label>
+              <div style="position:relative">
+                <input id="edEstruturaEclesiasticaBusca" name="edEstruturaEclesiasticaBusca" type="search"
+                  class="form-control" autocomplete="off"
+                  [ngModel]="pesquisaEstrutura" (ngModelChange)="aoDigitarPesquisaEstrutura($event)"
+                  (focus)="abrirPesquisaEstrutura()" (blur)="mostrarSugestoesEstrutura = false"
+                  (keydown)="aoTeclarPesquisaEstrutura($event)"
+                  [disabled]="!podeEditarEstruturaEclesiastica"
+                  role="combobox" aria-autocomplete="list" aria-controls="opcoes-estrutura-edicao"
+                  [attr.aria-expanded]="mostrarSugestoesEstrutura"
+                  placeholder="Pesquise Ordinariado, Diocese, Arquidiocese, Vicariato, Forania ou Setor..." />
+                @if (mostrarSugestoesEstrutura && podeEditarEstruturaEclesiastica) {
+                  <div id="opcoes-estrutura-edicao" role="listbox"
+                    style="position:absolute;top:100%;left:0;right:0;z-index:1050;max-height:280px;overflow:auto;background:#fff;border:1px solid #ccc;border-radius:6px;box-shadow:0 6px 16px #0002">
+                    <button type="button" role="option" class="dropdown-item"
+                      [attr.aria-selected]="!formulario.estruturaEclesiasticaId"
+                      style="display:block;width:100%;padding:9px 12px;text-align:left;white-space:normal"
+                      (mousedown)="$event.preventDefault()" (click)="selecionarEstruturaEdicao('')">Não vinculado</button>
+                    @for (estrutura of estruturasFiltradasEdicao; track estrutura.id) {
+                      <button type="button" role="option" class="dropdown-item"
+                        [attr.aria-selected]="formulario.estruturaEclesiasticaId === estrutura.id"
+                        style="display:block;width:100%;padding:9px 12px;text-align:left;white-space:normal;border-top:1px solid #eee;font-size:.9rem"
+                        (mousedown)="$event.preventDefault()"
+                        (click)="selecionarEstruturaEdicao(estrutura.id)">
+                        {{ caminhoEstruturaEclesiastica(estrutura.id) }}
+                      </button>
+                    } @empty {
+                      <div style="padding:10px;color:#666">Nenhuma estrutura encontrada.</div>
+                    }
+                    @if (estruturasFiltradasEdicao.length === 60) {
+                      <div style="padding:8px 12px;color:#666;font-size:.82rem">Mostrando até 60 opções. Digite mais palavras para refinar.</div>
+                    }
+                  </div>
+                }
+              </div>
+              @if (formulario.estruturaEclesiasticaId) {
+                <small class="aviso"><strong>Vínculo selecionado:</strong> {{ caminhoEstruturaEclesiastica(formulario.estruturaEclesiasticaId) }}</small>
+              } @else {
+                <small class="aviso">Nenhum vínculo selecionado. Digite para pesquisar ou escolha “Não vinculado”.</small>
+              }
+              <small class="aviso">As circunscrições principais aparecem primeiro. A pesquisa também encontra estruturas subordinadas pelo nome ou hierarquia, inclusive o Ordinariado Militar. Alterações permitidas ao PLATFORM_OWNER.</small>
+            </div>
+            <div class="campo largura-total">
+              <label for="edEstruturaAdicional">Vínculo eclesiástico adicional (opcional)</label>
+              <select id="edEstruturaAdicional" class="form-select" name="edEstruturaAdicional"
+                [(ngModel)]="formulario.estruturaEclesiasticaAdicionalId"
+                [disabled]="!podeEditarEstruturaEclesiastica">
+                <option value="">Nenhum vínculo adicional</option>
+                @for (estrutura of estruturasAdicionaisDisponiveis; track estrutura.id) {
+                  <option [value]="estrutura.id" [disabled]="estrutura.id === formulario.estruturaEclesiasticaId">{{ estrutura.tipoNome }} — {{ estrutura.nome }}</option>
                 }
               </select>
-              <small class="aviso">Selecione a divisão territorial imediata. Alterações permitidas ao PLATFORM_OWNER.</small>
+              <small class="aviso">Exemplo: capela territorialmente vinculada à Arquidiocese de Goiânia, com vínculo adicional ao Ordinariado Militar do Brasil.</small>
             </div>
             <div class="campo largura-total"><label for="edIgrejaSuperior">Igreja / Paróquia superior (para capelas ou sedes vinculadas)</label>
               <select id="edIgrejaSuperior" class="form-select" name="edIgrejaSuperior"
