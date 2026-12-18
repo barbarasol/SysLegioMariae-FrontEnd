@@ -93,6 +93,12 @@
 
     </div>
 
+    <label class="d-flex align-items-center gap-2 mb-3">
+      <input type="checkbox" class="form-check-input m-0" name="somentePendentes"
+        [(ngModel)]="somentePendentes" (ngModelChange)="filtrar()" [disabled]="carregando" />
+      Mostrar apenas solicitações aguardando aprovação
+    </label>
+
     <div class="filter-actions">
 
       <button

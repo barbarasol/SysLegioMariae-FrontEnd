@@ -1,8 +1,9 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
+import { environment } from '../../../../environments/environment';
 
 import {
   CadastroUnidadeService,
@@ -62,6 +63,10 @@ export class NovaUnidade implements OnInit {
   codigoPostalResultados: CodigoPostalOpcao[] = [];
 
   private todasUnidades: UnidadeResumoCadastro[] = [];
+  acessoSuperiorCarregado = false;
+  platformOwnerHierarquia = false;
+  carregandoSuperioresAutorizados = false;
+  erroSuperioresAutorizados = '';
   private fusoPesquisaTimer: ReturnType<typeof setTimeout> | null = null;
   private fusoPesquisaSeq = 0;
   private igrejasConsultaSeq = 0;
@@ -184,6 +189,7 @@ export class NovaUnidade implements OnInit {
   ];
 
   constructor(
+    private http: HttpClient,
     private cadastroUnidadeService: CadastroUnidadeService,
     private estruturaEclesiasticaService: EstruturaEclesiasticaService,
     private cdr: ChangeDetectorRef,
@@ -362,7 +368,7 @@ export class NovaUnidade implements OnInit {
   }
 
   get unidadesSuperiorDisponiveis(): UnidadeResumoCadastro[] {
-    if (!this.solicitacao.tipoSuperior) {
+    if (!this.acessoSuperiorCarregado || !this.solicitacao.tipoSuperior) {
       return [];
     }
 
@@ -767,6 +773,10 @@ export class NovaUnidade implements OnInit {
     }
 
     if (this.etapa === 2) {
+      if (!this.acessoSuperiorCarregado) return false;
+      if (!this.platformOwnerHierarquia && !this.todasUnidades.some(u =>
+        u.id === this.solicitacao.unidadeSuperiorId &&
+        this.tipoSelecionado?.tiposSuperiorPermitidos.includes(u.tipo))) return false;
       return this.distanciaConselhoValida && this.horasDistanciaConselhoValida && (
         !this.exigeSuperior ||
         (
@@ -785,10 +795,15 @@ export class NovaUnidade implements OnInit {
     if (!this.exigeDataElevacao) this.solicitacao.dataElevacao = '';
     this.solicitacao.tipoSuperior = '';
     this.solicitacao.unidadeSuperiorId = '';
+    this.sincronizarSuperiorAutorizado();
   }
 
   aoTrocarTipoSuperior(): void {
     this.solicitacao.unidadeSuperiorId = '';
+    if (!this.platformOwnerHierarquia && this.acessoSuperiorCarregado) {
+      const disponiveis = this.unidadesSuperiorDisponiveis;
+      if (disponiveis.length === 1) this.solicitacao.unidadeSuperiorId = disponiveis[0].id;
+    }
   }
 
   aoTrocarPais(): void {
@@ -1695,6 +1710,7 @@ export class NovaUnidade implements OnInit {
       .subscribe({
         next: (tipos) => {
           this.tipos = tipos;
+          this.sincronizarSuperiorAutorizado();
         },
         error: (error: HttpErrorResponse) => {
           this.tipos = [];
@@ -2125,25 +2141,73 @@ export class NovaUnidade implements OnInit {
     this.carregarFusosHorarios('');
   }
 
+  /** Catálogo autorizado retornado pelo servidor, não pelo filtro local de unidades. */
   carregarUnidades(): void {
     this.carregandoUnidades = true;
-
-    this.cadastroUnidadeService
-      .listarUnidades()
-      .pipe(
-        finalize(() => {
-          this.carregandoUnidades = false;
-          this.cdr.detectChanges();
-        })
-      )
+    this.carregandoSuperioresAutorizados = true;
+    this.acessoSuperiorCarregado = false;
+    this.erroSuperioresAutorizados = '';
+    this.http.get<{
+      platformOwner: boolean;
+      unidades: UnidadeResumoCadastro[];
+    }>(`${environment.apiUrl}/unidades/superiores-autorizados`)
+      .pipe(finalize(() => {
+        this.carregandoUnidades = false;
+        this.carregandoSuperioresAutorizados = false;
+        this.cdr.detectChanges();
+      }))
       .subscribe({
-        next: (unidades) => {
-          this.todasUnidades = unidades;
+        next: resultado => {
+          this.platformOwnerHierarquia = resultado.platformOwner === true;
+          this.todasUnidades = resultado.unidades ?? [];
+          this.acessoSuperiorCarregado = true;
+          this.sincronizarSuperiorAutorizado();
         },
-        error: () => {
+        error: (erro: HttpErrorResponse) => {
           this.todasUnidades = [];
+          this.platformOwnerHierarquia = false;
+          this.acessoSuperiorCarregado = false;
+          this.erroSuperioresAutorizados = mensagemDeErro(
+            erro, 'Não foi possível verificar suas unidades autorizadas.'
+          );
+          this.toastService.erro(this.erroSuperioresAutorizados);
         }
       });
+  }
+
+  get todasUnidadesPermitidasVazias(): boolean {
+    return this.todasUnidades.length === 0;
+  }
+
+  get tiposSuperiorPermitidosAutorizados(): TipoUnidadeOpcao[] {
+    if (!this.acessoSuperiorCarregado || this.platformOwnerHierarquia) return this.tiposSuperiorPermitidos;
+    const codigos = new Set(this.todasUnidades.map(u => u.tipo));
+    return this.tiposSuperiorPermitidos.filter(tipo => codigos.has(tipo.codigo));
+  }
+
+  get tiposCadastroDisponiveis(): TipoUnidadeOpcao[] {
+    if (!this.acessoSuperiorCarregado || this.platformOwnerHierarquia) return this.tipos;
+    const tiposMae = new Set(this.todasUnidades.map(u => u.tipo));
+    return this.tipos.filter(tipo => tipo.tiposSuperiorPermitidos.some(c => tiposMae.has(c)));
+  }
+
+  private sincronizarSuperiorAutorizado(): void {
+    if (!this.acessoSuperiorCarregado || this.platformOwnerHierarquia || this.modo === 'excluir') return;
+    const permitidas = this.todasUnidades.filter(u =>
+      this.tipoSelecionado?.tiposSuperiorPermitidos.includes(u.tipo)
+    );
+    if (this.modo === 'editar') {
+      const atual = permitidas.find(u => u.id === this.solicitacao.unidadeSuperiorId);
+      if (atual) this.solicitacao.tipoSuperior = atual.tipo;
+      return; // nunca substituir automaticamente a mãe de unidade existente
+    }
+    if (permitidas.length === 1) {
+      this.solicitacao.tipoSuperior = permitidas[0].tipo;
+      this.solicitacao.unidadeSuperiorId = permitidas[0].id;
+    } else if (!permitidas.some(u => u.id === this.solicitacao.unidadeSuperiorId)) {
+      this.solicitacao.tipoSuperior = '';
+      this.solicitacao.unidadeSuperiorId = '';
+    }
   }
 
   enviarSolicitacao(): void {
@@ -2540,15 +2604,9 @@ export class NovaUnidade implements OnInit {
       if (superior) {
         this.solicitacao.tipoSuperior = superior.tipo;
       } else {
-        this.cadastroUnidadeService.listarUnidades().subscribe({
-          next: (unidades) => {
-            this.todasUnidades = unidades;
-            this.solicitacao.tipoSuperior = unidades.find(
-              item => String(item.id) === String(unidade.unidadeSuperiorId)
-            )?.tipo ?? '';
-            this.cdr.detectChanges();
-          }
-        });
+        // A lista autorizada pode chegar depois do detalhe. Nunca carregar
+        // o catálogo global para preencher um superior sem autorização.
+        this.sincronizarSuperiorAutorizado();
       }
     }
   }

@@ -309,3 +309,36 @@ a.user-profile {
 a.user-profile:hover .user-name {
   text-decoration: underline;
 }
+
+/* Aviso administrativo de solicitações de cadastro pendentes. */
+.pendencias-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 22px;
+  padding: 22px 25px;
+  background: var(--legio-white, #fff);
+  border: 1px solid var(--legio-border, #e8e8e8);
+  border-left: 4px solid var(--legio-red-700, #963d47);
+  border-radius: 12px;
+  box-shadow: 0 8px 20px rgba(111, 32, 36, .06);
+}
+.pendencias-card-conteudo { display: flex; align-items: center; gap: 16px; }
+.pendencias-icone {
+  display: flex; align-items: center; justify-content: center;
+  width: 48px; height: 48px; border-radius: 10px;
+  background: var(--legio-rose-100, #fff0f1); color: var(--legio-red-800, #802b36);
+  font-size: 22px;
+}
+.pendencias-card h3 { margin: 0 0 4px; font-size: 17px; color: var(--legio-text, #222); }
+.pendencias-card p { margin: 0; color: var(--legio-text-muted, #666); }
+.pendencias-acao {
+  display: inline-flex; gap: 8px; align-items: center; justify-content: center;
+  padding: 10px 16px; border: 0; border-radius: 8px;
+  background: var(--legio-red-800, #802b36); color: #fff;
+  text-decoration: none; cursor: pointer; font-size: 14px; font-weight: 600;
+}
+.pendencias-acao:hover { color: #fff; background: var(--legio-red-900, #652029); }
+@media (max-width: 600px) { .pendencias-card { align-items: stretch; } .pendencias-acao { width: 100%; } }

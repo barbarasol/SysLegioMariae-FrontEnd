@@ -327,7 +327,7 @@
         <div #turnstileContainer></div>
         @if (!turnstileToken) {
           <button type="button" class="btn btn-outline-secondary btn-sm" (click)="refazerVerificacao()"
-            [disabled]="carregando || verificandoCadastro">Refazer verificação de segurança</button>
+            [disabled]="carregando || verificandoCadastro">{{ carregandoTurnstile ? 'Tentar carregar novamente' : 'Refazer verificação de segurança' }}</button>
         }
         @if (turnoErro) { <p class="form-alert" role="alert">{{ turnoErro }}</p> }
         <small>O CAPTCHA é exigido para consultar o cadastro e, novamente, para concluir o pedido. Se expirar, utilize Refazer verificação.</small>

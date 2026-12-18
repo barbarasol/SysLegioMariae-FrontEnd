@@ -58,6 +58,31 @@
 
     </section>
 
+    @if (podeGerenciarUsuarios && (carregandoPendencias || (totalPendentes !== null && totalPendentes > 0) || erroPendencias)) {
+      <section class="pendencias-card" aria-label="Solicitações de usuários aguardando aprovação">
+        <div class="pendencias-card-conteudo">
+          <div class="pendencias-icone" aria-hidden="true"><i class="bi bi-person-check"></i></div>
+          <div>
+            <h3>Usuários aguardando liberação</h3>
+            @if (carregandoPendencias) {
+              <p>Consultando solicitações pendentes...</p>
+            } @else if (totalPendentes !== null && totalPendentes > 0) {
+              <p><strong>{{ totalPendentes }}</strong> {{ totalPendentes === 1 ? 'solicitação pendente' : 'solicitações pendentes' }} de aprovação.</p>
+            } @else if (erroPendencias) {
+              <p role="alert">{{ erroPendencias }}</p>
+            }
+          </div>
+        </div>
+        @if (totalPendentes !== null && totalPendentes > 0) {
+          <a class="pendencias-acao" [routerLink]="['/listagem-usuarios']" [queryParams]="{ pendentes: '1' }">
+            Analisar solicitações <i class="bi bi-arrow-right" aria-hidden="true"></i>
+          </a>
+        } @else if (erroPendencias) {
+          <button type="button" class="pendencias-acao" (click)="carregarPendencias()">Tentar novamente</button>
+        }
+      </section>
+    }
+
     <section class="cards-section">
 
       <div class="info-card" routerLink="/membros">

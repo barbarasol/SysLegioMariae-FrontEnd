@@ -91,20 +91,35 @@ export class NovoUsuario implements OnInit, AfterViewInit, OnDestroy {
     private router: Router
   ) {}
 
+  /** Estado separado dos dados cadastrais: um CAPTCHA com falha deve poder ser recuperado. */
+  carregandoTurnstile = false;
+  private timeoutTurnstile: ReturnType<typeof setTimeout> | null = null;
+  private tentativaTurnstile = 0;
+
   ngAfterViewInit(): void {
+    this.inicializarTurnstile();
+  }
+
+  private inicializarTurnstile(): void {
+    if (this.componenteDestruido) return;
+    this.carregandoTurnstile = true;
+    this.turnoErro = '';
     this.usuarioService.configuracaoTurnstile().subscribe({
       next: ({ siteKey }) => {
         if (this.componenteDestruido) return;
-        this.turnoSiteKey = siteKey;
-        if (!siteKey) {
-          this.turnoErro = 'Verificação de segurança ainda não configurada. Contate o suporte.';
+        this.turnoSiteKey = String(siteKey || '').trim();
+        if (!this.turnoSiteKey) {
+          this.carregandoTurnstile = false;
+          this.turnoErro = 'Verificação de segurança não configurada. Contate o suporte.';
           this.cdr.detectChanges();
           return;
         }
         this.carregarScriptTurnstile();
       },
       error: () => {
-        this.turnoErro = 'Não foi possível carregar a verificação de segurança.';
+        if (this.componenteDestruido) return;
+        this.carregandoTurnstile = false;
+        this.turnoErro = 'Não foi possível obter a configuração de segurança. Clique em Refazer verificação.';
         this.cdr.detectChanges();
       }
     });
@@ -112,57 +127,130 @@ export class NovoUsuario implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.componenteDestruido = true;
+    this.limparTimeoutTurnstile();
     const api = (window as TurnstileWindow).turnstile;
-    if (api && this.widgetId) api.remove(this.widgetId);
+    if (api && this.widgetId) {
+      try { api.remove(this.widgetId); } catch { /* widget já removido */ }
+    }
+    this.widgetId = null;
+  }
+
+  private limparTimeoutTurnstile(): void {
+    if (this.timeoutTurnstile !== null) clearTimeout(this.timeoutTurnstile);
+    this.timeoutTurnstile = null;
   }
 
   private carregarScriptTurnstile(): void {
+    if (this.componenteDestruido) return;
     const w = window as TurnstileWindow;
-    if (w.turnstile) { this.renderizarTurnstile(); return; }
+    if (w.turnstile) {
+      this.renderizarTurnstile();
+      return;
+    }
+
     let script = document.querySelector<HTMLScriptElement>('script[data-syslegio-turnstile]');
+    const novoScript = !script;
     if (!script) {
       script = document.createElement('script');
       script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
       script.async = true;
-      script.defer = true;
       script.dataset['syslegioTurnstile'] = 'true';
-      document.head.appendChild(script);
     }
-    script.addEventListener('load', () => this.renderizarTurnstile(), { once: true });
+    // Os listeners são instalados ANTES de inserir o script, evitando perder o evento load.
+    script.addEventListener('load', () => {
+      if (this.componenteDestruido) return;
+      this.limparTimeoutTurnstile();
+      this.renderizarTurnstile();
+    }, { once: true });
     script.addEventListener('error', () => {
-      this.turnoErro = 'Não foi possível carregar o CAPTCHA. Verifique sua conexão.';
+      if (this.componenteDestruido) return;
+      this.limparTimeoutTurnstile();
+      this.carregandoTurnstile = false;
+      this.turnoErro = 'Não foi possível carregar o CAPTCHA. Confira a conexão e clique em Refazer verificação.';
+      script?.remove();
       this.cdr.detectChanges();
     }, { once: true });
+    if (novoScript) document.head.appendChild(script);
+
+    this.limparTimeoutTurnstile();
+    const tentativa = ++this.tentativaTurnstile;
+    this.timeoutTurnstile = setTimeout(() => {
+      if (this.componenteDestruido || tentativa !== this.tentativaTurnstile) return;
+      if ((window as TurnstileWindow).turnstile) {
+        this.renderizarTurnstile();
+        return;
+      }
+      this.carregandoTurnstile = false;
+      this.turnoErro = 'A verificação demorou para carregar. Clique em Refazer verificação. Se persistir, confira bloqueadores de conteúdo e a conexão.';
+      this.cdr.detectChanges();
+    }, 10000);
+    this.cdr.detectChanges();
   }
 
   private renderizarTurnstile(): void {
+    if (this.componenteDestruido) return;
     const api = (window as TurnstileWindow).turnstile;
     const element = this.turnstileContainer?.nativeElement;
-    if (!api || !element || this.widgetId || this.componenteDestruido) return;
-    this.widgetId = api.render(element, {
-      sitekey: this.turnoSiteKey,
-      callback: (token) => {
-        this.turnstileToken = token;
-        this.turnoErro = '';
-        this.cdr.detectChanges();
-      },
-      'expired-callback': () => {
-        this.turnstileToken = '';
-        this.cdr.detectChanges();
-      },
-      'error-callback': () => {
-        this.turnstileToken = '';
-        this.turnoErro = 'Falha na verificação de segurança. Tente novamente.';
-        this.cdr.detectChanges();
-      }
-    });
+    if (!api || !element || !this.turnoSiteKey) {
+      this.carregandoTurnstile = false;
+      this.turnoErro = 'O CAPTCHA não está disponível. Clique em Refazer verificação.';
+      this.cdr.detectChanges();
+      return;
+    }
+    if (this.widgetId) {
+      this.carregandoTurnstile = false;
+      this.cdr.detectChanges();
+      return;
+    }
+    try {
+      this.widgetId = api.render(element, {
+        sitekey: this.turnoSiteKey,
+        callback: (token) => {
+          if (this.componenteDestruido) return;
+          this.turnstileToken = token;
+          this.turnoErro = '';
+          this.cdr.detectChanges();
+        },
+        'expired-callback': () => {
+          if (this.componenteDestruido) return;
+          this.turnstileToken = '';
+          this.turnoErro = 'Verificação expirada. Clique em Refazer verificação.';
+          this.cdr.detectChanges();
+        },
+        'error-callback': () => {
+          if (this.componenteDestruido) return;
+          this.turnstileToken = '';
+          this.turnoErro = 'Falha na verificação de segurança. Clique em Refazer verificação.';
+          this.cdr.detectChanges();
+        }
+      });
+      this.limparTimeoutTurnstile();
+      this.carregandoTurnstile = false;
+      this.turnoErro = '';
+    } catch {
+      this.widgetId = null;
+      this.carregandoTurnstile = false;
+      this.turnoErro = 'Não foi possível iniciar o CAPTCHA. Clique em Refazer verificação.';
+    }
+    this.cdr.detectChanges();
   }
 
   private renovarTurnstile(): void {
     this.turnstileToken = '';
     const api = (window as TurnstileWindow).turnstile;
-    if (api && this.widgetId) api.reset(this.widgetId);
-    this.cdr.detectChanges();
+    if (api && this.widgetId) {
+      try {
+        api.reset(this.widgetId);
+        this.cdr.detectChanges();
+        return;
+      } catch {
+        try { api.remove(this.widgetId); } catch { /* widget já inválido */ }
+        this.widgetId = null;
+      }
+    }
+    // Se o desafio nunca chegou a renderizar, a renovação deve carregá-lo novamente.
+    if (this.turnoSiteKey) this.carregarScriptTurnstile();
+    else this.inicializarTurnstile();
   }
 
   ngOnInit(): void {
@@ -314,8 +402,14 @@ export class NovoUsuario implements OnInit, AfterViewInit, OnDestroy {
   }
 
   refazerVerificacao(): void {
+    if (this.carregando || this.verificandoCadastro) return;
     this.turnoErro = '';
     this.erro = '';
+    // Um script existente sem API (falha de rede/bloqueio) precisa ser reinjetado.
+    if (!(window as TurnstileWindow).turnstile) {
+      this.limparTimeoutTurnstile();
+      document.querySelector<HTMLScriptElement>('script[data-syslegio-turnstile]')?.remove();
+    }
     this.renovarTurnstile();
   }
 

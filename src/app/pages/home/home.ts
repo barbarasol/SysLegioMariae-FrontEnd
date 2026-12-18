@@ -1,4 +1,6 @@
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../../environments/environment';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import {
@@ -18,9 +20,14 @@ export class Home implements OnInit {
   perfilGlobal = '';
   carregando = true;
   erro = '';
+  totalPendentes: number | null = null;
+  carregandoPendencias = false;
+  erroPendencias = '';
+  podeGerenciarUsuarios = false;
 
   constructor(
     private usuarioAtualService: UsuarioAtualService,
+    private http: HttpClient,
     private cdr: ChangeDetectorRef
   ) {}
 
@@ -34,6 +41,9 @@ export class Home implements OnInit {
     this.usuario = null;
     this.nomeAbreviado = '';
     this.perfilGlobal = '';
+    this.totalPendentes = null;
+    this.podeGerenciarUsuarios = false;
+    this.erroPendencias = '';
 
     this.usuarioAtualService.obter()
       .pipe(finalize(() => {
@@ -45,6 +55,10 @@ export class Home implements OnInit {
           this.usuario = contexto;
           this.nomeAbreviado = this.usuarioAtualService.nomeAbreviado(contexto);
           this.perfilGlobal = this.usuarioAtualService.nomePerfisGlobais(contexto);
+          this.podeGerenciarUsuarios = (contexto.perfisGlobais ?? []).some(
+            codigo => codigo === 'PLATFORM_OWNER' || codigo === 'PLATFORM_ADMIN'
+          );
+          if (this.podeGerenciarUsuarios) this.carregarPendencias();
           this.cdr.detectChanges();
         },
         error: (erro) => {
@@ -53,5 +67,29 @@ export class Home implements OnInit {
           this.cdr.detectChanges();
         }
       });
+  }
+
+  /** Disponível somente a quem já pode acessar a gestão de usuários. */
+  carregarPendencias(): void {
+    if (!this.podeGerenciarUsuarios || this.carregandoPendencias) return;
+    this.carregandoPendencias = true;
+    this.erroPendencias = '';
+    this.http.get<{ total: number }>(
+      `${environment.apiUrl}/usuarios/pendencias-cadastro/total`,
+      { withCredentials: true }
+    ).pipe(finalize(() => {
+      this.carregandoPendencias = false;
+      this.cdr.detectChanges();
+    })).subscribe({
+      next: resultado => {
+        this.totalPendentes = Number(resultado?.total ?? 0);
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.totalPendentes = null;
+        this.erroPendencias = 'Não foi possível consultar as solicitações pendentes.';
+        this.cdr.detectChanges();
+      }
+    });
   }
 }

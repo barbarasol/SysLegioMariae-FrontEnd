@@ -98,7 +98,7 @@
                 }
               </option>
 
-              @for (tipo of tipos; track tipo.codigo) {
+              @for (tipo of tiposCadastroDisponiveis; track tipo.codigo) {
                 <option [value]="tipo.codigo">
                   {{ tipo.nome }}
                 </option>
@@ -1468,6 +1468,12 @@
       <div class="form-section">
         <h4>Estrutura Hierárquica</h4>
 
+        @if (erroSuperioresAutorizados) {
+          <div class="alert alert-danger">{{ erroSuperioresAutorizados }}</div>
+        }
+        @if (acessoSuperiorCarregado && !platformOwnerHierarquia && todasUnidadesPermitidasVazias) {
+          <div class="alert alert-warning">Você não possui vínculo ADMIN_UNIDADE ativo com uma unidade aprovada. Não é possível solicitar filiações.</div>
+        }
         @if (exigeSuperior) {
           <div class="form-grid">
             <div class="full-width">
@@ -1478,11 +1484,11 @@
                 name="tipoSuperior"
                 [(ngModel)]="solicitacao.tipoSuperior"
                 (ngModelChange)="aoTrocarTipoSuperior()"
-                [disabled]="carregando"
+                [disabled]="carregando || !acessoSuperiorCarregado"
               >
                 <option value="">Selecione o tipo</option>
 
-                @for (tipo of tiposSuperiorPermitidos; track tipo.codigo) {
+                @for (tipo of tiposSuperiorPermitidosAutorizados; track tipo.codigo) {
                   <option [value]="tipo.codigo">
                     {{ tipo.nome }}
                   </option>
@@ -1497,7 +1503,7 @@
                 class="form-select"
                 name="unidadeSuperiorId"
                 [(ngModel)]="solicitacao.unidadeSuperiorId"
-                [disabled]="carregando || !solicitacao.tipoSuperior || carregandoUnidades"
+                [disabled]="carregando || !acessoSuperiorCarregado || !solicitacao.tipoSuperior || carregandoUnidades || (!platformOwnerHierarquia && unidadesSuperiorDisponiveis.length <= 1)"
               >
                 <option value="">
                   @if (!solicitacao.tipoSuperior) {
@@ -1524,7 +1530,10 @@
               </select>
 
               @if (carregandoUnidades) {
-                <small class="campo-ajuda">Carregando unidades...</small>
+                <small class="campo-ajuda">Verificando seus vínculos administrativos...</small>
+              }
+              @if (acessoSuperiorCarregado && !platformOwnerHierarquia && unidadesSuperiorDisponiveis.length === 1) {
+                <small class="campo-ajuda">Unidade mãe definida pelo seu vínculo ADMIN_UNIDADE. Não é permitido escolher unidades de outros conselhos.</small>
               }
 
               @if (

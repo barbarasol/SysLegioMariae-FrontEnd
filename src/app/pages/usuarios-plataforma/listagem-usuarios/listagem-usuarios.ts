@@ -17,7 +17,8 @@ import {
 } from '@angular/forms';
 
 import {
-  Router
+  Router,
+  ActivatedRoute
 } from '@angular/router';
 
 import {
@@ -88,6 +89,7 @@ implements OnInit {
   filtroCpf = '';
   filtroCelular = '';
   filtroEmail = '';
+  somentePendentes = false;
 
   usuarios:
     UsuarioComSolicitacao[] = [];
@@ -155,11 +157,14 @@ implements OnInit {
     private router:
       Router,
 
+    private route: ActivatedRoute,
+
     private cdr:
       ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
+    this.somentePendentes = this.route.snapshot.queryParamMap.get('pendentes') === '1';
     this.carregarCadastrosApoio();
     this.filtrar();
   }
@@ -314,6 +319,8 @@ implements OnInit {
         );
     }
 
+    if (this.somentePendentes) params = params.set('pendentes', '1');
+
     params =
       params
         .set(
@@ -424,6 +431,7 @@ implements OnInit {
     this.filtroCpf = '';
     this.filtroCelular = '';
     this.filtroEmail = '';
+    this.somentePendentes = false;
 
     this.campoOrdenacao =
       'nome';
