@@ -30,3 +30,7 @@ button:disabled{opacity:.5;cursor:not-allowed}button.primary{background:#174f88;
 }
 
 .numero-primeiro{display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;margin:7px auto}.numero-primeiro input{width:100px;padding:6px;border:1px solid #cbd5e1;border-radius:5px}.nova-reuniao small{font-size:12px;color:#546273}
+
+.carregando-unidades{font-size:13px;color:#475569}
+.recarregar-unidades{background:#174f88;color:#fff;border-color:#174f88}
+.sem-unidades{font-size:13px;color:#64748b;margin-top:6px}

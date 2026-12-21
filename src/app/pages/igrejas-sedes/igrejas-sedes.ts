@@ -19,7 +19,6 @@ type FormularioIgreja = {
   subdivisaoLocalId: string; codigoPostal: string; logradouro: string;
   numeroLogradouro: string; complemento: string; bairro: string;
   celular: string; telefone: string; telefone2: string; email: string; site: string;
-  distanciaConselho: number | null; horasDistanciaConselho: string;
   estruturaEclesiasticaId: string; estruturaEclesiasticaAdicionalId: string; igrejaSuperiorId: string;
 };
 
@@ -442,7 +441,6 @@ export class IgrejasSedes implements OnInit {
       subdivisaoLocalId: '', codigoPostal: '', logradouro: '',
       numeroLogradouro: '', complemento: '', bairro: '', celular: '',
       telefone: '', telefone2: '', email: '', site: '',
-      distanciaConselho: null, horasDistanciaConselho: '',
       estruturaEclesiasticaId: '', estruturaEclesiasticaAdicionalId: '', igrejaSuperiorId: ''
     };
   }
@@ -751,8 +749,6 @@ export class IgrejasSedes implements OnInit {
       numeroLogradouro: i.numeroLogradouro ?? '', complemento: i.complemento ?? '',
       bairro: i.bairro ?? '', celular: i.celular ?? '', telefone: i.telefone ?? '',
       telefone2: i.telefone2 ?? '', email: i.email ?? '', site: i.site ?? '',
-      distanciaConselho: i.distanciaConselho ?? null,
-      horasDistanciaConselho: i.horasDistanciaConselho ?? '',
       estruturaEclesiasticaId: i.estruturaEclesiasticaId ?? '',
       estruturaEclesiasticaAdicionalId: (i as IgrejaOpcao & { estruturaEclesiasticaAdicionalId?: string | null }).estruturaEclesiasticaAdicionalId ?? '',
       igrejaSuperiorId: i.igrejaSuperiorId ?? ''
@@ -920,30 +916,6 @@ export class IgrejasSedes implements OnInit {
   }
 
 
-  /** Distância/tempo de consulta: prioriza uma unidade vinculada, sem
-   * sobrescrever os valores próprios do cadastro da igreja. */
-  distanciaDaUnidadeParaConsulta(igreja: IgrejaOpcao): number | null {
-    return igreja.distanciaConselhoConsulta !== undefined
-      ? igreja.distanciaConselhoConsulta
-      : igreja.distanciaConselho;
-  }
-
-  horasDaUnidadeParaConsulta(igreja: IgrejaOpcao): string | null {
-    return igreja.horasDistanciaConselhoConsulta !== undefined
-      ? igreja.horasDistanciaConselhoConsulta
-      : igreja.horasDistanciaConselho;
-  }
-
-  /** Apresentação padronizada para listagens, detalhes e impressão. */
-  formatarDistanciaConselho(valor: number | null | undefined): string {
-    if (valor === null || valor === undefined || !Number.isFinite(Number(valor))) return 'Não informada';
-    return `${Number(valor).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} km`;
-  }
-
-  formatarHorasDistanciaConselho(valor: string | null | undefined): string {
-    return valor?.trim() ? `${valor.trim()} h` : 'Não informado';
-  }
-
   /** Relatório da consulta exibida: A4 horizontal, Vexillum e rodapé institucional. */
   imprimirIgrejas(): void {
     const igrejas = this.igrejasFiltradas;
@@ -1036,7 +1008,7 @@ export class IgrejasSedes implements OnInit {
 
     const fecharSubdivisao = (): void => {
       if (!totalSubdivisao) return;
-      linhasRelatorio.push(`<tr class="subtotal-ra"><td colspan="9">Total da RA / Subdivisão: ${escapar(subdivisaoAtual)} — ${totalSubdivisao} ${totalSubdivisao === 1 ? 'igreja/paróquia/sede' : 'igrejas/paróquias/sedes'} (${escapar(municipioAtual)} / ${escapar(ufAtual)})</td><td class="numero" title="Total de unidades legionárias vinculadas">${totalizarUnidades(unidadesSubdivisao, contagensAusentesSubdivisao)}</td></tr>`);
+      linhasRelatorio.push(`<tr class="subtotal-ra"><td colspan="7">Total da RA / Subdivisão: ${escapar(subdivisaoAtual)} — ${totalSubdivisao} ${totalSubdivisao === 1 ? 'igreja/paróquia/sede' : 'igrejas/paróquias/sedes'} (${escapar(municipioAtual)} / ${escapar(ufAtual)})</td><td class="numero" title="Total de unidades legionárias vinculadas">${totalizarUnidades(unidadesSubdivisao, contagensAusentesSubdivisao)}</td></tr>`);
       totalSubdivisao = 0;
       unidadesSubdivisao = 0;
       contagensAusentesSubdivisao = 0;
@@ -1044,7 +1016,7 @@ export class IgrejasSedes implements OnInit {
 
     const fecharMunicipio = (): void => {
       if (!totalMunicipio) return;
-      linhasRelatorio.push(`<tr class="subtotal-municipio"><td colspan="9">Total do município: ${escapar(municipioAtual)} / ${escapar(ufAtual)} — ${totalMunicipio} ${totalMunicipio === 1 ? 'igreja/paróquia/sede' : 'igrejas/paróquias/sedes'}</td><td class="numero" title="Total de unidades legionárias vinculadas">${totalizarUnidades(unidadesMunicipio, contagensAusentesMunicipio)}</td></tr>`);
+      linhasRelatorio.push(`<tr class="subtotal-municipio"><td colspan="7">Total do município: ${escapar(municipioAtual)} / ${escapar(ufAtual)} — ${totalMunicipio} ${totalMunicipio === 1 ? 'igreja/paróquia/sede' : 'igrejas/paróquias/sedes'}</td><td class="numero" title="Total de unidades legionárias vinculadas">${totalizarUnidades(unidadesMunicipio, contagensAusentesMunicipio)}</td></tr>`);
       totalMunicipio = 0;
       unidadesMunicipio = 0;
       contagensAusentesMunicipio = 0;
@@ -1099,8 +1071,6 @@ export class IgrejasSedes implements OnInit {
       <td class="nome">${escapar(igreja.nome)}${this.temVinculoAdicionalDaIgreja(igreja)
         ? `<div style="font-size:8px; font-weight:normal; margin-top:3px;">Vínculo adicional: ${escapar(this.vinculoAdicionalDaIgreja(igreja))}</div>` : ''}</td>
       <td class="setor-forania" title="${escapar(setorOuForaniaDaIgreja(igreja))}"><span>${escapar(setorOuForaniaDaIgreja(igreja))}</span></td>
-      <td class="numero">${escapar(this.formatarDistanciaConselho(this.distanciaDaUnidadeParaConsulta(igreja)))}</td>
-      <td class="numero">${escapar(this.formatarHorasDistanciaConselho(this.horasDaUnidadeParaConsulta(igreja)))}</td>
       <td class="numero">${escapar(totalUnidades ?? '—')}</td>
     </tr>`);
     });
@@ -1108,7 +1078,7 @@ export class IgrejasSedes implements OnInit {
     // Fechar o último grupo, que não possui uma próxima RA/município.
     fecharSubdivisao();
     fecharMunicipio();
-    linhasRelatorio.push(`<tr class="total-geral"><td colspan="9">TOTAL GERAL — ${igrejas.length} ${igrejas.length === 1 ? 'IGREJA/PARÓQUIA/SEDE' : 'IGREJAS/PARÓQUIAS/SEDES'}</td><td class="numero" title="Total de unidades legionárias vinculadas">${totalizarUnidades(unidadesGeral, contagensAusentesGeral)}</td></tr>`);
+    linhasRelatorio.push(`<tr class="total-geral"><td colspan="7">TOTAL GERAL — ${igrejas.length} ${igrejas.length === 1 ? 'IGREJA/PARÓQUIA/SEDE' : 'IGREJAS/PARÓQUIAS/SEDES'}</td><td class="numero" title="Total de unidades legionárias vinculadas">${totalizarUnidades(unidadesGeral, contagensAusentesGeral)}</td></tr>`);
     const linhas = linhasRelatorio.join('');
     const avisoContagem = contagensAusentesGeral
       ? `<div class="aviso-contagem">* Total de unidades parcialmente informado: ${contagensAusentesGeral} ${contagensAusentesGeral === 1 ? 'igreja está sem contagem' : 'igrejas estão sem contagem'} na resposta da API. Não foram consideradas como zero.</div>`
@@ -1143,11 +1113,10 @@ export class IgrejasSedes implements OnInit {
       tbody tr.total-geral td { background: #802329 !important; color: #ffffff !important; }
       tbody tr.subtotal-ra td:last-child, tbody tr.subtotal-municipio td:last-child,
       tbody tr.total-geral td:last-child { text-align: center; }
-      /* Dez colunas em A4 paisagem; a coluna Setor/Forania pode truncar. */
-      th:nth-child(1) { width: 4%; } th:nth-child(2) { width: 7%; } th:nth-child(3) { width: 5%; }
-      th:nth-child(4) { width: 10%; } th:nth-child(5) { width: 10%; } th:nth-child(6) { width: 27%; }
-      th:nth-child(7) { width: 13%; } th:nth-child(8) { width: 9%; } th:nth-child(9) { width: 8%; }
-      th:nth-child(10) { width: 7%; }
+      /* Oito colunas em A4 paisagem; a coluna Setor/Forania pode truncar. */
+      th:nth-child(1) { width: 5%; } th:nth-child(2) { width: 9%; } th:nth-child(3) { width: 7%; }
+      th:nth-child(4) { width: 12%; } th:nth-child(5) { width: 13%; } th:nth-child(6) { width: 32%; }
+      th:nth-child(7) { width: 15%; } th:nth-child(8) { width: 7%; }
       .setor-forania { overflow: hidden; }
       .setor-forania span { display: block; width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
       .numero { text-align: center; } .nome { font-weight: 600; }
@@ -1170,7 +1139,7 @@ export class IgrejasSedes implements OnInit {
     <div class="filtros">${consulta.map(item => `<span>${escapar(item)}</span>`).join('')}</div>
     <div class="resumo">Total de igrejas na consulta: ${igrejas.length}</div>
     <table><thead><tr><th>Nº</th><th>País</th><th>UF</th><th>Município</th><th>RA / Subdivisão</th>
-      <th>Igreja / Paróquia / Sede</th><th>Setor / Forania / Ordinariado</th><th>Distância conselho</th><th>Tempo desloc.</th><th>Unidades</th></tr></thead>
+      <th>Igreja / Paróquia / Sede</th><th>Setor / Forania / Ordinariado</th><th>Unidades</th></tr></thead>
     <tbody>${linhas}</tbody></table>
     ${avisoContagem}
     <footer>Relatório gerado pelo SysLegioMariae em ${escapar(dataEmissao)} às ${escapar(horaEmissao)}h</footer>
@@ -1199,14 +1168,6 @@ export class IgrejasSedes implements OnInit {
       this.toast.erro('Informe o nome e o Município/Localidade da Igreja/Paróquia/Sede.');
       return;
     }
-    if (f.distanciaConselho !== null && (!Number.isFinite(f.distanciaConselho) || f.distanciaConselho < 0 || f.distanciaConselho > 9999999.99 || Math.abs(f.distanciaConselho * 100 - Math.round(f.distanciaConselho * 100)) > 0.000001)) {
-      this.toast.erro('Informe uma distância válida em km (até duas casas decimais).');
-      return;
-    }
-    if (f.horasDistanciaConselho.trim() && !/^\d{1,3}:[0-5]\d$/.test(f.horasDistanciaConselho.trim())) {
-      this.toast.erro('Informe o tempo de deslocamento no formato HH:MM.');
-      return;
-    }
     const payload: CriarIgrejaRequest & { estruturaEclesiasticaAdicionalId?: string | null } = {
       nome: f.nome.trim(), padre: f.padre.trim() || null,
       municipioId: f.municipioId, subdivisaoLocalId: f.subdivisaoLocalId || null,
@@ -1217,8 +1178,6 @@ export class IgrejasSedes implements OnInit {
       celular: f.celular.trim() || null, telefone: f.telefone.trim() || null,
       telefone2: f.telefone2.trim() || null,
       email: f.email.trim() || null, site: f.site.trim() || null,
-      distanciaConselho: f.distanciaConselho,
-      horasDistanciaConselho: f.horasDistanciaConselho.trim() || null,
       estruturaEclesiasticaId: f.estruturaEclesiasticaId || null,
       ...(this.podeEditarEstruturaEclesiastica ? { estruturaEclesiasticaAdicionalId: f.estruturaEclesiasticaAdicionalId || null } : {}),
       igrejaSuperiorId: f.igrejaSuperiorId || null

@@ -1,0 +1,32 @@
+$legio-red-600:#a13b40;$legio-red-800:#7a2024;$legio-rose:#fff8f8;$borda:#eadfe0;
+.atas-page{max-width:1350px;margin:0 auto;padding:32px;min-height:100vh;background:$legio-rose;color:#343a40}
+.page-heading{margin-bottom:22px;h1{color:$legio-red-800;margin:3px 0 6px;font-size:30px}p{margin:0;color:#6c757d}.marca{font-weight:700;letter-spacing:.14em;font-size:12px;color:$legio-red-600}}
+.painel,.documento{background:white;border:1px solid $borda;border-radius:14px;padding:22px;margin:0 0 18px;box-shadow:0 3px 14px rgba(0,0,0,.04)}
+h2{color:$legio-red-800;font-size:18px;margin:0 0 15px}
+.campos{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:10px}label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;min-width:190px}input{border:1px solid #ccc;border-radius:7px;padding:10px;font:inherit;width:100%}
+button{background:$legio-red-800;color:#fff;border:1px solid $legio-red-800;border-radius:7px;padding:10px 14px;cursor:pointer;font-weight:600}button:hover:not(:disabled){background:$legio-red-600}button:disabled{opacity:.6;cursor:default}.secundario{background:white;color:$legio-red-800}.secundario:hover{color:white}
+.historico-cab{display:flex;justify-content:space-between;align-items:center}.lista-atas{display:flex;gap:8px;flex-wrap:wrap}.lista-atas button{background:white;color:#333;border-color:$borda;display:flex;flex-direction:column;gap:4px;align-items:flex-start}.lista-atas button.ativa{background:#fff2f2;border-color:$legio-red-600}.lista-atas span{font-size:12px}
+.doc-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:2px solid $legio-red-800;padding-bottom:12px;margin-bottom:20px;color:$legio-red-800}.status{border:1px solid #caa5a5;border-radius:20px;padding:5px 10px;font-size:12px}.status.concluida{color:#0a6632;border-color:#0a6632}
+.documento>h2{margin:20px 0 8px}.editor-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px;border:1px solid $borda;border-radius:7px;background:#fffafa;margin:12px 0}.editor-toolbar span{font-size:12px;margin-right:8px}.editor-toolbar button{padding:6px 10px;background:white;color:$legio-red-800}.editor-toolbar button:hover{color:white}.texto{min-height:90px;padding:12px 14px;line-height:1.65;text-align:justify;font-family:Georgia,'Times New Roman',serif;font-size:15px}.texto.editavel{border:1px solid #dedede;border-radius:8px;outline:none}.texto.editavel:focus{border-color:$legio-red-600;box-shadow:0 0 0 2px #a13b401a}.tabela{overflow-x:auto}.tabela table{border-collapse:collapse;width:100%;font-size:12px}.tabela th,.tabela td{border:1px solid #a9a9a9;padding:6px;vertical-align:top}.tabela th{background:#f3eeee}.tabela small{display:block;font-size:10px;color:#666}.celula{text-align:center;min-width:48px}.acoes{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:24px}.alerta,.aviso{padding:12px;border-radius:7px}.alerta.erro{background:#ffe8e8;color:#8b1717}.alerta.sucesso{background:#e8f7ec;color:#146b30}.aviso{background:#fff3d6;color:#745000}
+@media(max-width:800px){.atas-page{padding:14px}.campos{flex-direction:column;align-items:stretch}.campos label{width:100%}.doc-topo{flex-direction:column;align-items:flex-start}}
+
+/* Seletores de unidade e agenda: mesmo padrão visual da página Agendas. */
+.atas-page .campos select{
+ border:1px solid #ccc;border-radius:7px;padding:10px;
+ font:inherit;width:100%;background:#fff;color:#343a40;
+}
+.atas-page .campos select:disabled{background:#f7f5f5;color:#777}
+.atas-page .campos .campo-unidade{flex:2 1 340px;min-width:260px}
+.atas-page .campos .campo-agenda{flex:1.5 1 290px;min-width:245px}
+.atas-page .campos label{flex:1 1 190px}
+.atas-page .campos small{color:#666}
+@media(max-width:800px){
+ .atas-page .campos .campo-unidade,.atas-page .campos .campo-agenda{min-width:0;width:100%}
+}
+
+/* Data e horários efetivamente realizados: não se confundem com hora prevista na agenda. */
+.atas-page .horarios-reuniao{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:14px;padding:14px;background:#fffafa;border:1px solid #eadfe0;border-radius:9px;margin:8px 0 12px}
+.atas-page .horarios-reuniao label{min-width:0}
+.atas-page .horarios-reuniao input:disabled{background:#f7f5f5;color:#555}
+.atas-page .orientacao-horarios{font-size:12px;color:#666;margin:0 0 14px}
+@media(max-width:700px){.atas-page .horarios-reuniao{grid-template-columns:1fr}}

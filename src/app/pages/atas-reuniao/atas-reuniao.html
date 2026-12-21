@@ -1,0 +1,125 @@
+<section class="atas-page">
+  <header class="page-heading">
+    <div><span class="marca">LEGIO MARIAE</span><h1>Atas de reunião</h1><p>Geração a partir da Agenda e da Chamada / Vice-presidente.</p></div>
+  </header>
+  @if (erro) {<p class="alerta erro" role="alert">{{ erro }}</p>}
+  @if (aviso) {<p class="alerta sucesso" role="status">{{ aviso }}</p>}
+  <section class="painel novo" aria-label="Criar ata como rascunho">
+    <h2>Gerar ata a partir de uma agenda</h2>
+    <div class="campos">
+      <label class="campo-unidade">Unidade legionária
+        <select [(ngModel)]="unidadeId" (ngModelChange)="selecionarUnidade()"
+          [disabled]="carregandoUnidades || carregando || salvando"
+          aria-label="Selecione a unidade legionária">
+          <option value="">{{carregandoUnidades ? 'Carregando unidades...' : 'Selecione a unidade legionária...'}}</option>
+          @for(u of unidades;track u.id){
+            <option [value]="u.id">{{nomeCompletoUnidade(u)}}{{!u.acessoDireto ? ' — consulta' : ''}}</option>
+          }
+        </select>
+      </label>
+      <label>Data da reunião
+        <input type="date" [(ngModel)]="dataPesquisa" (ngModelChange)="alterarDataPesquisa()"
+          [disabled]="!unidadeId || carregandoAgendas || carregando">
+      </label>
+      <label class="campo-agenda">Agenda da reunião
+        <select [(ngModel)]="agendaId" (ngModelChange)="selecionarAgenda()"
+          [disabled]="!unidadeId || carregandoAgendas || !agendasFiltradas.length"
+          aria-label="Selecione a agenda pela data e número">
+          <option value="">{{carregandoAgendas ? 'Carregando agendas...' : 'Selecione a agenda...'}}</option>
+          @for(a of agendasFiltradas;track a.id){
+            <option [value]="a.id">Agenda nº {{a.numeroAgenda}} — {{a.dataReuniao | date:'dd/MM/yyyy':'UTC'}} — {{a.situacao}}</option>
+          }
+        </select>
+      </label>
+      <label>Número da ata (ajustável)
+        <input type="number" min="1" step="1" [(ngModel)]="numeroAta"
+          [disabled]="!agendaSelecionada || carregando" placeholder="Número da agenda">
+      </label>
+      <button type="button" (click)="gerar()" [disabled]="!podeGerar">
+        {{carregando ? 'Consultando...' : 'Gerar / abrir rascunho'}}
+      </button>
+    </div>
+    @if(unidadeId && !carregandoAgendas && !agendas.length){
+      <p class="aviso">Não foram encontradas agendas para esta unidade. Cadastre primeiro a agenda da reunião.</p>
+    } @else if(unidadeId && dataPesquisa && !carregandoAgendas && !agendasFiltradas.length){
+      <p class="aviso">Nenhuma agenda encontrada nesta data. Verifique a data da reunião ou selecione outra.</p>
+    }
+    @if(unidadeAtual && !unidadeAtual.podeEditar){
+      <p class="aviso">Esta unidade está disponível somente para consulta. Não é permitido gerar uma nova ata.</p>
+    }
+    <small>Selecione a unidade pelo nome e a data da reunião. O sistema apresenta as agendas cadastradas e sugere o mesmo número para a ata. Os IDs internos não precisam ser informados.</small>
+  </section>
+  @if (unidadeId) {
+    <section class="painel historico"><div class="historico-cab"><h2>Atas da unidade</h2><button type="button" class="secundario" (click)="listar()">Atualizar</button></div>
+      <div class="lista-atas">
+        @for (a of atas;track a.id) {
+          <button type="button" [class.ativa]="a.id===ata?.id" (click)="abrir(a.id)">
+            <strong>Ata nº {{ a.numeroAta }}</strong><span>{{ a.dataReuniao | date:'dd/MM/yyyy':'UTC' }} · {{ a.situacao }}</span>
+          </button>
+        } @empty { <p>Nenhuma ata cadastrada nesta unidade.</p> }
+      </div>
+    </section>
+  }
+  @if (ata) {
+    <article class="documento">
+      <div class="doc-topo"><strong>LEGIÃO DE MARIA — ATA Nº {{ ata.numeroAta }}</strong><span>{{ ata.dataReuniao | date:'dd/MM/yyyy':'UTC' }}</span><span class="status" [class.concluida]="ata.situacao==='CONCLUIDA'">{{ ata.situacao }}</span></div>
+      <section class="horarios-reuniao" aria-label="Data e horários da reunião">
+        <label>Data da reunião
+          <input type="date" [value]="ata.dataReuniao" disabled
+            title="Data vinculada à agenda de origem; para outra data selecione a agenda correta.">
+        </label>
+        <label>Hora de início *
+          <input type="time" [(ngModel)]="ata.horaInicio" (ngModelChange)="alterado=true"
+            [disabled]="!podeEditar" required aria-label="Hora em que a reunião começou">
+        </label>
+        <label>Hora de encerramento
+          <input type="time" [(ngModel)]="ata.horaFim" (ngModelChange)="alterado=true"
+            [disabled]="!podeEditar" aria-label="Hora em que a reunião terminou">
+        </label>
+      </section>
+      @if(podeEditar){<p class="orientacao-horarios">Confirme a hora em que a reunião começou e informe a hora de encerramento. Esta última será obrigatória para concluir a ata.</p>}
+      @if (podeEditar) {
+        <div class="edicao-numero"><label>Número da ata <input type="number" min="1" [(ngModel)]="ata.numeroAta" (ngModelChange)="alterado=true"></label></div>
+        <div class="editor-toolbar" role="toolbar" aria-label="Formatação de texto">
+          <span>Formatação do campo selecionado:</span>
+          <button type="button" (mousedown)="$event.preventDefault()" (click)="formatar('bold')" title="Negrito"><b>N</b></button>
+          <button type="button" (mousedown)="$event.preventDefault()" (click)="formatar('italic')" title="Itálico"><i>I</i></button>
+          <button type="button" (mousedown)="$event.preventDefault()" (click)="formatar('underline')" title="Sublinhado"><u>S</u></button>
+          <button type="button" (mousedown)="$event.preventDefault()" (click)="formatar('insertUnorderedList')">• Lista</button>
+          <button type="button" (mousedown)="$event.preventDefault()" (click)="formatar('insertOrderedList')">1. Lista</button>
+        </div>
+      }
+      <h2>Abertura e assuntos anteriores à chamada</h2>
+      <div #cabecalhoEditor class="texto" [class.editavel]="podeEditar" [attr.contenteditable]="podeEditar" [innerHTML]="ata.textoCabecalho"
+        (focus)="selecionarEditor('cabecalho')" (input)="atualizarHtml('cabecalho',$event)" aria-label="Texto de abertura da ata"></div>
+      <h2>Chamada — registro da frequência</h2>
+      @if (chamadaExibida();as chamada) {
+        <p class="legenda">{{ chamada.cabecalho }}</p>
+        @if (chamada.aviso) {<p class="aviso">{{ chamada.aviso }}</p>}
+        @if (chamada.linhas.length) {
+          <div class="tabela"><table>
+            <thead><tr><th>Unidade</th><th>D. Esp.</th><th>Pres.</th><th>V. Pres.</th><th>1º Sec.</th><th>2º Sec.</th><th>1º Tes.</th><th>2º Tes.</th></tr></thead>
+            <tbody>@for(l of chamada.linhas;track l.unidadeId){<tr><td><strong>{{l.unidadeTipo}} {{l.unidadeNome}}</strong><small>{{l.localizacao}}</small></td>
+              @for(c of l.cargos;track c.codigo){<td class="celula">{{c.situacao??'—'}}</td>}
+            </tr>}</tbody>
+          </table></div>
+        } @else {<p>Chamada sem lançamentos por cargo. Verifique a chamada nominal de Praesidium, quando aplicável.</p>}
+      }
+      <h2>Continuação, deliberações e encerramento</h2>
+      <div #fimEditor class="texto" [class.editavel]="podeEditar" [attr.contenteditable]="podeEditar" [innerHTML]="ata.textoFim"
+        (focus)="selecionarEditor('fim')" (input)="atualizarHtml('fim',$event)" aria-label="Texto do encerramento da ata"></div>
+      @if(chamadaExibida()?.situacao!=='CONCLUIDA'){
+        <p class="aviso" role="status">A impressão definitiva depende da frequência concluída para esta unidade e data. Você já pode imprimir uma prévia identificada como RASCUNHO, mesmo sem a chamada. Registre e conclua a frequência em Frequência / Vice-presidente.</p>
+      }
+      <div class="acoes">
+        <button type="button" class="secundario" (click)="imprimirPrevia()"
+          title="Imprimir uma prévia com marca d'água, mesmo sem frequência concluída">Prévia da ata / PDF (rascunho)</button>
+        <button type="button" class="secundario" (click)="imprimir()" [disabled]="ata.situacao!=='CONCLUIDA' || chamadaExibida()?.situacao!=='CONCLUIDA'" title="A impressão definitiva exige chamada e ata concluídas">Imprimir / PDF</button>
+        @if(podeEditar){
+          <button type="button" (click)="salvar()" [disabled]="salvando">Salvar rascunho</button>
+          <button type="button" (click)="salvar(true)" [disabled]="salvando || !ata.horaInicio || !ata.horaFim || chamadaExibida()?.situacao!=='CONCLUIDA'" title="Informe os horários e conclua a chamada antes">Concluir ata</button>
+        }
+      </div>
+    </article>
+  }
+</section>

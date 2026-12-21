@@ -1488,6 +1488,12 @@
               >
                 <option value="">Selecione o tipo</option>
 
+                @if (tipoSuperiorPersistidoForaCatalogo) {
+                  <option [value]="solicitacao.tipoSuperior" disabled>
+                    {{ nomeTipoSuperiorSelecionado !== '-' ? nomeTipoSuperiorSelecionado : solicitacao.tipoSuperior }} (vínculo atual)
+                  </option>
+                }
+
                 @for (tipo of tiposSuperiorPermitidosAutorizados; track tipo.codigo) {
                   <option [value]="tipo.codigo">
                     {{ tipo.nome }}
@@ -1513,6 +1519,12 @@
                   }
                 </option>
 
+                @if (unidadeSuperiorPersistidaForaCatalogo) {
+                  <option [value]="solicitacao.unidadeSuperiorId" disabled>
+                    {{ nomeSuperiorPersistido }} (vínculo atual)
+                  </option>
+                }
+
                 @for (unidade of unidadesSuperiorDisponiveis; track unidade.id) {
                   <option [value]="unidade.id">
                     {{ unidade.nome }}
@@ -1529,6 +1541,9 @@
                 }
               </select>
 
+              @if (unidadeSuperiorPersistidaForaCatalogo && acessoSuperiorCarregado) {
+                <small class="campo-ajuda">Vínculo atual preservado para consulta. A alteração depende das permissões hierárquicas do usuário.</small>
+              }
               @if (carregandoUnidades) {
                 <small class="campo-ajuda">Verificando seus vínculos administrativos...</small>
               }

@@ -17,7 +17,10 @@ export interface AgendaResumo {
   situacao:'RASCUNHO'|'FECHADA';versao:number;
 }
 export interface AgendaDetalhe extends AgendaResumo {observacao:string|null;itens:ItemAgenda[];podeEditar?:boolean;}
-export interface UnidadeAgenda {id:string;nome:string;tipo:string;tipoNome:string;subdivisaoLocalNome:string|null;municipioNome:string|null;ufSigla:string|null;podeEditar:boolean;acessoDireto:boolean;}
+export interface UnidadeAgenda {id:string;nome:string;tipo:string;tipoNome:string;subdivisaoLocalNome:string|null;municipioNome:string|null;ufSigla:string|null;podeEditar:boolean;acessoDireto:boolean;
+  email?:string|null;site?:string|null;cep?:string|null;logradouro?:string|null;
+  numeroLogradouro?:string|null;complemento?:string|null;bairro?:string|null;
+}
 export interface SugestaoAgenda {numeroAgenda:number;dataReuniao:string|null;horaReuniao:string|null;diaReuniaoNome:string|null;podeEditarNumeroInicial:boolean;aviso:string|null;}
 export interface AgendaGravar {
   idUnidade:string;dataReuniao:string;horaReuniao:string|null;observacao:string|null;

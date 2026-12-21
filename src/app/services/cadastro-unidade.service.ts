@@ -107,6 +107,13 @@ export interface UnidadeDetalhe {
   horarioFimReuniao: string | null;
   fusoHorario: string | null;
   unidadeSuperiorId: string | null;
+  unidadeSuperiorTipoCodigo?: string | null;
+  unidadeSuperiorNome?: string | null;
+  paisNome?: string;
+  ufNome?: string;
+  municipioNome?: string;
+  igrejaNome?: string;
+  subdivisaoLocalNome?: string | null;
   distanciaConselho: string | null;
   horasDistanciaConselho: string | null;
   observacao: string | null;
@@ -194,14 +201,8 @@ export interface IgrejaOpcao {
   site: string | null;
   totalConselhos?: number;
   totalPraesidia?: number;
-  // Dados próprios da igreja: permanecem usados no cadastro e na edição.
-  distanciaConselho: number | null;
-  horasDistanciaConselho: string | null;
-  // Dados de apresentação vindos de uma unidade legionária vinculada.
-  distanciaConselhoConsulta?: number | null;
-  horasDistanciaConselhoConsulta?: string | null;
-  unidadeReferenciaConsulta?: string | null;
   estruturaEclesiasticaId?: string | null;
+  estruturaEclesiasticaAdicionalId?: string | null;
   igrejaSuperiorId?: string | null;
 }
 
@@ -246,10 +247,9 @@ export interface CriarSubdivisaoLocalRequest {
 
 export interface CriarIgrejaRequest {
   estruturaEclesiasticaId?: string | null;
+  estruturaEclesiasticaAdicionalId?: string | null;
   igrejaSuperiorId?: string | null;
   cadastrarVinculoCepRa?: boolean;
-  distanciaConselho?: number | null;
-  horasDistanciaConselho?: string | null;
   nome: string;
   padre?: string | null;
   municipioId: string;

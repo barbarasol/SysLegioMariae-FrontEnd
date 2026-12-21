@@ -171,11 +171,15 @@ export const routes: Routes = [
             .then(m => m.Agendas)
       },
       {
-        path: 'atas',
+        path: 'atas-reuniao',
         loadComponent: () =>
-          import('./pages/em-desenvolvimento/em-desenvolvimento')
-            .then(m => m.EmDesenvolvimento),
-        data: { titulo: 'Atas' }
+          import('./pages/atas-reuniao/atas-reuniao')
+            .then(m => m.AtasReuniao)
+      },
+      {
+        path: 'atas',
+        redirectTo: 'atas-reuniao',
+        pathMatch: 'full'
       },
       {
         path: 'relatorios',

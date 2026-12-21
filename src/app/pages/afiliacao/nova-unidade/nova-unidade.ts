@@ -63,6 +63,8 @@ export class NovaUnidade implements OnInit {
   codigoPostalResultados: CodigoPostalOpcao[] = [];
 
   private todasUnidades: UnidadeResumoCadastro[] = [];
+  /** Informações do vínculo persistido: somente exibição, não ampliam permissões. */
+  private superiorDetalheEdicao: { id: string; tipo: string; nome: string } | null = null;
   acessoSuperiorCarregado = false;
   platformOwnerHierarquia = false;
   carregandoSuperioresAutorizados = false;
@@ -382,7 +384,24 @@ export class NovaUnidade implements OnInit {
       (item) => item.id === this.solicitacao.unidadeSuperiorId
     );
 
-    return unidade?.nome ?? '-';
+    return unidade?.nome ?? (this.superiorDetalheEdicao?.id === this.solicitacao.unidadeSuperiorId
+      ? this.nomeSuperiorPersistido : '-');
+  }
+
+  get tipoSuperiorPersistidoForaCatalogo(): boolean {
+    return this.modo === 'editar' && !!this.solicitacao.tipoSuperior &&
+      !this.tiposSuperiorPermitidosAutorizados.some(tipo => tipo.codigo === this.solicitacao.tipoSuperior);
+  }
+
+  get unidadeSuperiorPersistidaForaCatalogo(): boolean {
+    return this.modo === 'editar' && !!this.solicitacao.unidadeSuperiorId &&
+      !this.unidadesSuperiorDisponiveis.some(item => String(item.id) === String(this.solicitacao.unidadeSuperiorId));
+  }
+
+  get nomeSuperiorPersistido(): string {
+    return this.superiorDetalheEdicao?.id === this.solicitacao.unidadeSuperiorId
+      ? (this.superiorDetalheEdicao.nome || `Unidade nº ${this.solicitacao.unidadeSuperiorId}`)
+      : `Unidade nº ${this.solicitacao.unidadeSuperiorId}`;
   }
 
   get paisSelecionado(): PaisOpcao | undefined {
@@ -2197,7 +2216,7 @@ export class NovaUnidade implements OnInit {
       this.tipoSelecionado?.tiposSuperiorPermitidos.includes(u.tipo)
     );
     if (this.modo === 'editar') {
-      const atual = permitidas.find(u => u.id === this.solicitacao.unidadeSuperiorId);
+      const atual = permitidas.find(u => String(u.id) === String(this.solicitacao.unidadeSuperiorId));
       if (atual) this.solicitacao.tipoSuperior = atual.tipo;
       return; // nunca substituir automaticamente a mãe de unidade existente
     }
@@ -2425,7 +2444,20 @@ export class NovaUnidade implements OnInit {
           if (unidade.fusoHorario) {
             this.carregarFusosHorarios(unidade.fusoHorario);
           }
+          const detalheSuperior = unidade as UnidadeDetalhe & {
+            unidadeSuperiorTipoCodigo?: string | null;
+            unidadeSuperiorNome?: string | null;
+          };
+          this.superiorDetalheEdicao = unidade.unidadeSuperiorId ? {
+            id: String(unidade.unidadeSuperiorId),
+            tipo: detalheSuperior.unidadeSuperiorTipoCodigo ?? '',
+            nome: detalheSuperior.unidadeSuperiorNome ?? ''
+          } : null;
+          this.solicitacao.tipoSuperior = detalheSuperior.unidadeSuperiorTipoCodigo ?? '';
           this.solicitacao.unidadeSuperiorId = unidade.unidadeSuperiorId ?? '';
+          // A consulta de detalhe e a de superiores autorizados são assíncronas.
+          // A lista autorizada pode chegar antes ou depois; não apagar o vínculo existente.
+          this.sincronizarSuperiorAutorizado();
           this.solicitacao.distanciaConselho = unidade.distanciaConselho ?? '';
           this.solicitacao.horasDistanciaConselho = unidade.horasDistanciaConselho ?? '';
           this.solicitacao.justificativa = unidade.observacao ?? '';

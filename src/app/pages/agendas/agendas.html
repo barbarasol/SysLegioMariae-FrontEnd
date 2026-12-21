@@ -9,16 +9,30 @@
 
   <section class="toolbar-unidade no-print">
     <label for="unidadeAgenda">Unidade legionária</label>
-    <select id="unidadeAgenda" [(ngModel)]="unidadeId" (ngModelChange)="selecionarUnidade()">
+    <select id="unidadeAgenda" [(ngModel)]="unidadeId" (ngModelChange)="selecionarUnidade()" [disabled]="carregandoUnidades || !unidades.length" aria-label="Selecionar unidade legionária">
+      <option value="">{{ carregandoUnidades ? 'Carregando unidades...' : (!unidades.length ? 'Nenhuma unidade disponível' : 'Selecione uma unidade legionária...') }}</option>
       @for (u of unidades; track u.id) {
         <option [value]="u.id">{{ nomeCompletoUnidade(u) }} {{ !u.acessoDireto ? '— conselho superior' : '' }}</option>
       }
     </select>
+    @if (carregandoUnidades) { <span class="carregando-unidades" role="status">Consultando unidades autorizadas...</span> }
+    @if (!carregandoUnidades && !unidadesCarregadas) {
+      <button type="button" class="recarregar-unidades" (click)="carregarUnidades()">Tentar novamente</button>
+    }
     @if (unidadeAtual && !unidadeAtual.acessoDireto) {
       <span class="readonly">Consulta somente de agendas fechadas do conselho superior</span>
     }
   </section>
 
+  @if (!carregandoUnidades && unidadesCarregadas && unidades.length === 0) {
+    <p class="sem-unidades" role="status">Não foram encontradas unidades autorizadas para este usuário.</p>
+  }
+
+  @if (!unidadeId && unidadesCarregadas && unidades.length > 0) {
+    <p class="sem-unidades" role="status">Selecione a unidade legionária acima para consultar suas agendas e calcular a próxima reunião.</p>
+  }
+
+  @if (unidadeId) {
   <section class="layout-agendas">
     <aside class="lista no-print">
       <h2>Reuniões</h2>
@@ -44,7 +58,7 @@
           }
         </div>
       }
-      @if (!carregando && agendas.length===0) { <p>Nenhuma agenda disponível.</p> }
+      @if (!carregandoUnidades && unidadesCarregadas && unidadeId && !carregando && agendas.length===0) { <p>Nenhuma agenda disponível.</p> }
     </aside>
 
     <main class="documento">
@@ -123,12 +137,17 @@
             @if (agenda.id) { <button type="button" class="success" (click)="fechar()">Fechar agenda</button> }
           </div>
         }
-        @if (agenda.id) {
-          <div class="acoes-finais no-print"><button type="button" (click)="imprimir()">Imprimir / Salvar PDF</button></div>
-        }
+        <div class="acoes-finais no-print">
+          <button type="button" (click)="imprimir()">Imprimir / Salvar PDF</button>
+          @if (agenda.id && podeCriar) {
+            <button type="button" class="primary" (click)="abrirAta()" title="Gerar ata rascunho com o número e data desta agenda">Gerar / Editar Ata nº {{ agenda.numeroAgenda }}</button>
+          }
+          @if (!agenda.id) { <small>Impressão de conferência; esta agenda ainda não foi gravada.</small> }
+        </div>
       } @else {
         <div class="vazio">Selecione uma reunião na lateral ou crie uma agenda para começar.</div>
       }
     </main>
   </section>
+  }
 </div>
