@@ -1,0 +1,134 @@
+<div class="agenda-page">
+  <header class="no-print page-title">
+    <h1>Agendas de reunião</h1>
+    <p>Organize as pautas de Praesidia e conselhos sem utilizar o Word.</p>
+  </header>
+
+  @if (erro) { <div class="alert alert-danger no-print" role="alert">{{ erro }}</div> }
+  @if (aviso) { <div class="alert alert-info no-print" role="status">{{ aviso }}</div> }
+
+  <section class="toolbar-unidade no-print">
+    <label for="unidadeAgenda">Unidade legionária</label>
+    <select id="unidadeAgenda" [(ngModel)]="unidadeId" (ngModelChange)="selecionarUnidade()">
+      @for (u of unidades; track u.id) {
+        <option [value]="u.id">{{ nomeCompletoUnidade(u) }} {{ !u.acessoDireto ? '— conselho superior' : '' }}</option>
+      }
+    </select>
+    @if (unidadeAtual && !unidadeAtual.acessoDireto) {
+      <span class="readonly">Consulta somente de agendas fechadas do conselho superior</span>
+    }
+  </section>
+
+  <section class="layout-agendas">
+    <aside class="lista no-print">
+      <h2>Reuniões</h2>
+      @if (podeCriar) {
+        <div class="nova-reuniao">
+          <label>Mês de referência (opcional)<input type="month" [(ngModel)]="mesReferencia" (ngModelChange)="carregarSugestao()"></label>
+          @if (sugestaoAtual?.diaReuniaoNome) { <small>Dia cadastrado: {{ sugestaoAtual?.diaReuniaoNome }}</small> }
+          <label>Data da próxima reunião (ajustável)<input type="date" [(ngModel)]="dataNova"></label>
+          <label>Horário cadastrado (ajustável)<input type="time" [(ngModel)]="horaNova"></label>
+          @if (sugestaoAtual) {<small>Próxima agenda sugerida: nº {{ sugestaoAtual.numeroAgenda }}</small>}
+          <button type="button" class="primary" (click)="nova()">Nova agenda com modelo</button>
+        </div>
+      }
+      @if (carregando) { <p>Carregando agendas...</p> }
+      @for (a of agendas; track a.id) {
+        <div class="reuniao-item" [class.selecionada]="agenda?.id === a.id">
+          <button type="button" (click)="abrir(a.id)">
+            <strong>Agenda nº {{ a.numeroAgenda }}</strong>
+            <small>{{ a.dataReuniao | date:'dd/MM/yyyy':'UTC' }} · {{ a.situacao }}</small>
+          </button>
+          @if (podeCriar) {
+            <button type="button" class="copiar" (click)="copiar(a.id)" title="Criar próxima agenda a partir desta">Copiar</button>
+          }
+        </div>
+      }
+      @if (!carregando && agendas.length===0) { <p>Nenhuma agenda disponível.</p> }
+    </aside>
+
+    <main class="documento">
+      @if (agenda) {
+        <div class="doc-cabecalho">
+          <div class="marca">LEGIO MARIAE</div>
+          <h2>{{ nomeUnidade }}</h2>
+          <h3>AGENDA Nº {{ agenda.numeroAgenda || 'NOVA' }}</h3>
+          @if (podeEditar && numeroInicialEditavel) {
+            <label class="numero-primeiro no-print">Número inicial (ajustável somente na primeira agenda)
+              <input type="number" min="1" max="2147483647" step="1" [(ngModel)]="agenda.numeroAgenda">
+            </label>
+          }
+          <div class="doc-data">
+            @if (podeEditar) {
+              <label>Data <input type="date" [(ngModel)]="agenda.dataReuniao"></label>
+              <label>Hora <input type="time" [(ngModel)]="agenda.horaReuniao"></label>
+            } @else {
+              {{ agenda.dataReuniao | date:'dd/MM/yyyy':'UTC' }}
+              @if (agenda.horaReuniao) { às {{ agenda.horaReuniao }} }
+            }
+          </div>
+          <span class="estado" [class.fechada]="agenda.situacao==='FECHADA'">{{ agenda.situacao }}</span>
+        </div>
+
+        @if (podeEditar) {
+          <div class="editor-toolbar no-print">
+            <span>Selecione o trecho no editor:</span>
+            <button type="button" (mousedown)="$event.preventDefault()" (click)="formatar('bold')" title="Negrito"><b>N</b></button>
+            <button type="button" (mousedown)="$event.preventDefault()" (click)="formatar('italic')" title="Itálico"><em>I</em></button>
+            <button type="button" (mousedown)="$event.preventDefault()" (click)="formatar('underline')" title="Sublinhado"><u>S</u></button>
+            <button type="button" (mousedown)="$event.preventDefault()" (click)="formatar('insertUnorderedList')">• Lista</button>
+            <button type="button" (mousedown)="$event.preventDefault()" (click)="formatar('insertOrderedList')">1. Lista</button>
+          </div>
+        }
+
+        <div class="itens">
+          @for (item of agenda.itens; track item.id ?? $index; let i=$index) {
+            @if (i === 0 || item.secao !== agenda.itens[i-1].secao) {
+              @if (item.secao === 'ANEXO') { <h3 class="anexo-titulo">VERSO — RESUMOS DOS RELATÓRIOS</h3> }
+            }
+            <article class="item" [class.page-break]="item.quebraPaginaAntes">
+              <div class="linha-titulo">
+                @if (item.exibirNumero) { <strong class="ordem">{{ item.ordem }}.</strong> }
+                @if (podeEditar) {
+                  <input class="titulo-item" [(ngModel)]="item.titulo" maxlength="300" aria-label="Título do item">
+                } @else {
+                  <strong class="titulo-item">{{ item.titulo }}</strong>
+                }
+              </div>
+              @if (podeEditar) {
+                <div class="conteudo editavel" contenteditable="true" role="textbox"
+                  aria-label="Conteúdo do item" [attr.data-item]="i"
+                  [innerHTML]="item.conteudoHtml" (input)="atualizarHtml(i,$event)"></div>
+                <div class="acoes-item no-print">
+                  <label><input type="checkbox" [(ngModel)]="item.exibirNumero"> Numerar</label>
+                  <label><input type="checkbox" [(ngModel)]="item.quebraPaginaAntes"> Nova página</label>
+                  <label><input type="checkbox" [(ngModel)]="item.obrigatorio"> Obrigatório</label>
+                  <button type="button" (click)="mover(i,-1)" title="Subir">↑</button>
+                  <button type="button" (click)="mover(i,1)" title="Descer">↓</button>
+                  <button type="button" (click)="adicionar(i,item.secao)">+ Inserir abaixo</button>
+                  <button type="button" (click)="remover(i)" [disabled]="item.obrigatorio">Excluir</button>
+                </div>
+              } @else {
+                <div class="conteudo" [innerHTML]="item.conteudoHtml"></div>
+              }
+            </article>
+          }
+        </div>
+        @if (podeEditar) {
+          <div class="acoes-finais no-print">
+            <button type="button" (click)="adicionar(-1,'PAUTA')">+ Novo item</button>
+            @if (!temVerso) { <button type="button" (click)="adicionarVerso()">+ Criar verso</button> }
+            <button type="button" (click)="adicionar(-1,'ANEXO')">+ Relatório no verso</button>
+            <button type="button" class="primary" [disabled]="salvando" (click)="gravar()">{{ salvando?'Salvando...':'Salvar rascunho' }}</button>
+            @if (agenda.id) { <button type="button" class="success" (click)="fechar()">Fechar agenda</button> }
+          </div>
+        }
+        @if (agenda.id) {
+          <div class="acoes-finais no-print"><button type="button" (click)="imprimir()">Imprimir / Salvar PDF</button></div>
+        }
+      } @else {
+        <div class="vazio">Selecione uma reunião na lateral ou crie uma agenda para começar.</div>
+      }
+    </main>
+  </section>
+</div>

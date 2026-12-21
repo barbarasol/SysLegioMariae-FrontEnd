@@ -167,9 +167,8 @@ export const routes: Routes = [
       {
         path: 'agendas',
         loadComponent: () =>
-          import('./pages/em-desenvolvimento/em-desenvolvimento')
-            .then(m => m.EmDesenvolvimento),
-        data: { titulo: 'Agendas' }
+          import('./pages/agendas/agendas')
+            .then(m => m.Agendas)
       },
       {
         path: 'atas',
