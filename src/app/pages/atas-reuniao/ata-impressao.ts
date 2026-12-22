@@ -23,7 +23,29 @@ export function imprimirAtaReuniao(ata:AtaDetalhe,chamada:ChamadaAta|null,previa
  const avisoPrevia=previa?`<div class="preliminar" role="note"><strong>PRÉVIA — DOCUMENTO NÃO OFICIAL</strong><div>${faltaChamada?'Frequência da reunião pendente ou não concluída. A chamada abaixo está incompleta.':'Aguardando conferência e conclusão da ata.'}</div><div>Esta impressão não equivale à ata concluída.</div></div>`:'';
  const logo=new URL('relatorios/Vexillum_Legionis.jpg',document.baseURI).href;
  const pagina=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(nomeDocumento)} — Ata nº ${esc(ata.numeroAta)}</title><style>
- @page{size:A4;margin:14mm 12mm}body{font-family:'Times New Roman',Georgia,serif;font-size:11pt;line-height:1.45;color:#111}header{text-align:center;margin-bottom:16px}header img{width:38px;height:55px;object-fit:contain}h1{font-size:16pt;margin:5px}h2{font-size:12pt;margin-top:16px}.marca{font-size:11pt}.texto{text-align:justify}p{margin:5px 0 9px}table{width:100%;border-collapse:collapse;font:7.7pt Arial,sans-serif;page-break-inside:auto}th,td{border:1px solid #888;padding:4px;text-align:center}td:first-child{text-align:left;width:40%}th{background:#eee}tr{break-inside:avoid}small{display:block;color:#555}.estado{font:10pt Arial,sans-serif;color:#666}.toolbar{margin-bottom:20px}.toolbar button{padding:8px 14px}
+ @page{
+   size:A4;
+   margin:14mm 12mm 19mm;
+   @bottom-left{
+     content:"Emitido SysLegioMariae";
+     font-family:Arial,sans-serif;
+     font-size:8pt;
+     color:#555;
+     vertical-align:middle;
+     border-top:0.4pt solid #bbb;
+     padding-top:2mm;
+   }
+   @bottom-right{
+     content:counter(page) "/" counter(pages);
+     font-family:Arial,sans-serif;
+     font-size:8pt;
+     color:#555;
+     vertical-align:middle;
+     border-top:0.4pt solid #bbb;
+     padding-top:2mm;
+   }
+ }
+ body{font-family:'Times New Roman',Georgia,serif;font-size:11pt;line-height:1.45;color:#111}header{text-align:center;margin-bottom:16px}header img{width:38px;height:55px;object-fit:contain}h1{font-size:16pt;margin:5px}h2{font-size:12pt;margin-top:16px}.marca{font-size:11pt}.texto{text-align:justify}.texto p{margin:0;text-indent:0}.texto p:empty{display:none}p{margin:5px 0 9px}table{width:100%;border-collapse:collapse;font:7.7pt Arial,sans-serif;page-break-inside:auto}th,td{border:1px solid #888;padding:4px;text-align:center}td:first-child{text-align:left;width:40%}th{background:#eee}tr{break-inside:avoid}small{display:block;color:#555}.estado{font:10pt Arial,sans-serif;color:#666}.toolbar{margin-bottom:20px}.toolbar button{padding:8px 14px}
  .preliminar{border:2px solid #922f37;background:#fff3f3;padding:9px 12px;margin:12px 0 16px;text-align:center;font:10pt Arial,sans-serif;color:#792329}
  .preliminar strong{display:block;font-size:12pt;letter-spacing:.04em;margin-bottom:5px}
  body.previa:before{content:'RASCUNHO';position:fixed;left:12%;top:43%;width:76%;text-align:center;transform:rotate(-30deg);font:bold 68pt Arial,sans-serif;color:rgba(130,38,45,.10);pointer-events:none;z-index:0}

@@ -116,8 +116,12 @@
           title="Imprimir uma prévia com marca d'água, mesmo sem frequência concluída">Prévia da ata / PDF (rascunho)</button>
         <button type="button" class="secundario" (click)="imprimir()" [disabled]="ata.situacao!=='CONCLUIDA' || chamadaExibida()?.situacao!=='CONCLUIDA'" title="A impressão definitiva exige chamada e ata concluídas">Imprimir / PDF</button>
         @if(podeEditar){
-          <button type="button" (click)="salvar()" [disabled]="salvando">Salvar rascunho</button>
-          <button type="button" (click)="salvar(true)" [disabled]="salvando || !ata.horaInicio || !ata.horaFim || chamadaExibida()?.situacao!=='CONCLUIDA'" title="Informe os horários e conclua a chamada antes">Concluir ata</button>
+          <button type="button" class="secundario" (click)="sobreporAgenda()"
+            [disabled]="salvando || sobrepondo" title="Substituir os dois textos atuais pelos textos gerados com base na agenda; requer confirmação">
+            {{sobrepondo ? 'Copiando agenda...' : 'Sobrepor ata / Copiar agenda'}}
+          </button>
+          <button type="button" (click)="salvar()" [disabled]="salvando || sobrepondo">Salvar rascunho</button>
+          <button type="button" (click)="salvar(true)" [disabled]="salvando || sobrepondo || !ata.horaInicio || !ata.horaFim || chamadaExibida()?.situacao!=='CONCLUIDA'" title="Informe os horários e conclua a chamada antes">Concluir ata</button>
         }
       </div>
     </article>

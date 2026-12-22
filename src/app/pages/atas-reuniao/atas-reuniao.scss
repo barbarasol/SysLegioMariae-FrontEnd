@@ -30,3 +30,7 @@ button{background:$legio-red-800;color:#fff;border:1px solid $legio-red-800;bord
 .atas-page .horarios-reuniao input:disabled{background:#f7f5f5;color:#555}
 .atas-page .orientacao-horarios{font-size:12px;color:#666;margin:0 0 14px}
 @media(max-width:700px){.atas-page .horarios-reuniao{grid-template-columns:1fr}}
+
+/* Texto narrativo contínuo, sem parágrafos com espaço extra. */
+.atas-page .documento .texto p{margin:0;text-indent:0}
+.atas-page .documento .texto p:empty{display:none}

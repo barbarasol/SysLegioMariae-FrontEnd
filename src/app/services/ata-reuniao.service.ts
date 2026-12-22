@@ -28,6 +28,7 @@ export class AtaReuniaoService {
   listar(unidadeId:string):Observable<AtaResumo[]>{return this.http.get<AtaResumo[]>(this.url,{params:new HttpParams().set('unidadeId',unidadeId),withCredentials:true});}
   obter(id:string):Observable<AtaDetalhe>{return this.http.get<AtaDetalhe>(`${this.url}/${encodeURIComponent(id)}`,{withCredentials:true});}
   gerar(agendaId:string,numeroAta?:number):Observable<AtaDetalhe>{return this.http.post<AtaDetalhe>(`${this.url}/gerar`,{agendaId,numeroAta},{withCredentials:true});}
+  sobreporAgenda(ata:AtaDetalhe):Observable<AtaDetalhe>{return this.http.post<AtaDetalhe>(`${this.url}/${encodeURIComponent(ata.id)}/sobrepor-agenda`,{versao:ata.versao},{withCredentials:true});}
   salvar(ata:AtaDetalhe,concluir=false):Observable<AtaDetalhe>{return this.http.put<AtaDetalhe>(`${this.url}/${encodeURIComponent(ata.id)}`,{
     numeroAta:ata.numeroAta,horaInicio:ata.horaInicio,horaFim:ata.horaFim,versao:ata.versao,textoCabecalho:ata.textoCabecalho,textoFim:ata.textoFim,concluir
   },{withCredentials:true});}

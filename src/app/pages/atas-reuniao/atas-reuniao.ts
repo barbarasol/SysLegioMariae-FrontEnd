@@ -27,7 +27,7 @@ export class AtasReuniao implements OnInit {
  private requisicaoAgendas=0;
  private readonly agendaIdDaRota:string=this.route.snapshot.queryParamMap.get('agendaId')??'';
  atas:AtaResumo[]=[];ata:AtaDetalhe|null=null;
- carregando=false;salvando=false;erro='';aviso='';alterado=false;
+ carregando=false;salvando=false;sobrepondo=false;erro='';aviso='';alterado=false;
  editorAtivo:'cabecalho'|'fim'='cabecalho';
  ngOnInit():void {
   this.unidadeId=this.route.snapshot.queryParamMap.get('unidadeId')??'';
@@ -171,6 +171,19 @@ export class AtasReuniao implements OnInit {
    error:e=>this.falha(e)
   });
  }
+ /** Substitui os textos salvos pelo novo texto da agenda, após confirmação explícita. */
+ sobreporAgenda():void {
+  if(!this.ata||!this.podeEditar||this.salvando||this.sobrepondo)return;
+  const mensagem='ATENÇÃO: os textos da abertura e da continuação/encerramento serão SUBSTITUÍDOS pelo conteúdo atual da agenda.\n\nAs correções feitas nesses textos, inclusive as ainda não salvas, serão perdidas. Os horários, o número da ata e a chamada serão preservados.\n\nDeseja realmente sobrepor os textos da ata?';
+  if(!window.confirm(mensagem))return;
+  this.sobrepondo=true;this.erro='';this.aviso='';
+  this.api.sobreporAgenda(this.ata).pipe(finalize(()=>{
+   this.sobrepondo=false;this.cdr.detectChanges();
+  })).subscribe({
+   next:a=>{this.ata=a;this.alterado=false;this.aviso='Textos da ata atualizados a partir da agenda. Confira a redação antes de concluir.';this.listar();this.cdr.detectChanges();},
+   error:e=>this.falha(e)
+  });
+ }
  atualizarHtml(parte:'cabecalho'|'fim',evento:Event):void {
   if(!this.ata||!this.podeEditar)return;
   const html=(evento.target as HTMLElement).innerHTML;
@@ -185,7 +198,7 @@ export class AtasReuniao implements OnInit {
   if(editor)this.atualizarHtml(this.editorAtivo,{target:editor.nativeElement} as unknown as Event);
  }
  salvar(concluir=false):void {
-  if(!this.ata||!this.podeEditar||this.salvando)return;
+  if(!this.ata||!this.podeEditar||this.salvando||this.sobrepondo)return;
   if(!this.ata.horaInicio){this.erro='Informe a hora em que a reunião começou.';return;}
   if(concluir&&!this.ata.horaFim){this.erro='Informe a hora em que a reunião terminou antes de concluir a ata.';return;}
   if(concluir&&!window.confirm('Concluir a ata? Após a conclusão, ela não poderá mais ser editada.'))return;
