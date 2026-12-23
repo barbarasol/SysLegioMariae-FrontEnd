@@ -149,6 +149,67 @@ export class AtasReuniao implements OnInit {
   this.numeroAta=agenda.numeroAgenda;
   this.erro='';
  }
+ /** Atualiza somente a frase padronizada da chamada, preservando o restante da ata. */
+ private atualizarFraseFrequencia():boolean {
+  const ata=this.ata;
+  if(!ata || ata.situacao!=='RASCUNHO' || !ata.podeEditar)return false;
+  const chamada=ata.chamada;
+  // Sem chamada registrada, não exibir totais inventados nem apagar o texto.
+  if(!chamada?.id)return false;
+  const numeros=[chamada.totalPresencas,chamada.totalJustificadas,chamada.totalFaltas,
+    chamada.totalVagos,chamada.totalNaoInformados];
+  if(numeros.some(n=>!Number.isFinite(n) || n<0))return false;
+  const ressalva=chamada.situacao==='CONCLUIDA'?'':' (dados provisórios)';
+  const tipoUnidade=(this.unidades.find(u=>u.id===ata.unidadeId)?.tipo||'').toUpperCase();
+  const publico=tipoUnidade==='PRAESIDIUM'?'dos oficiais e demais membros':'dos oficiais';
+  const novaFrase=`Na sequência, passou-se à chamada ${publico}, registrando-se ${numeros[0]} comparecimentos (C), ${numeros[1]} justificativas (J), ${numeros[2]} faltas (F), ${numeros[3]} cargos vagos (V) e ${numeros[4]} não informados${ressalva}, conforme o quadro de frequência.`;
+  // Atualiza apenas o texto padrão gerado pelo sistema (antigo ou atual).
+  // Não altera frases personalizadas pelo secretário.
+  const trecho=/Na sequência, passou-se à chamada dos oficiais(?: e (?:representantes|demais membros))?(?:, com \d+ presenças? registradas?(?:, até o momento)?|, registrando-se \d+ comparecimentos \(C\), \d+ justificativas \(J\), \d+ faltas \(F\), \d+ cargos vagos \(V\) e \d+ não informados(?: \(dados provisórios\))?)?, conforme o quadro de frequência\./g;
+  const atualizado=ata.textoCabecalho.replace(trecho,novaFrase);
+  if(atualizado===ata.textoCabecalho)return false;
+  ata.textoCabecalho=atualizado;
+  this.alterado=true; // O novo resumo precisa ser salvo para persistir na ata.
+  // O editor usa contenteditable. Sincronize a visualização com o modelo.
+  if(this.cabecalhoEditor?.nativeElement){
+   this.cabecalhoEditor.nativeElement.innerHTML=atualizado;
+  }
+  return true;
+ }
+ /** Atualiza a lista e os totais da chamada na ata aberta, sem descartar a edição. */
+ atualizar():void {
+  if(this.carregando || this.salvando || this.sobrepondo)return;
+  this.listar();
+  if(!this.ata)return;
+  const idAtual=this.ata.id;
+  this.carregando=true;this.erro='';this.aviso='';
+  this.api.obter(idAtual).pipe(finalize(()=>{
+   this.carregando=false;this.cdr.detectChanges();
+  })).subscribe({
+   next:nova=>{
+    if(this.ata?.id!==idAtual)return;
+    if(this.alterado){
+     // Não perder textos, números ou horários digitados e ainda não salvos.
+     // Se outra sessão alterou a versão, o usuário precisa resolver o conflito.
+     if(nova.versao!==this.ata.versao){
+      this.erro='A ata foi modificada por outro usuário. Salve uma cópia do texto antes de recarregar a ata.';
+      return;
+     }
+     this.ata.chamada=nova.chamada;
+    }else{
+     this.ata=nova;
+    }
+    const modificou=this.atualizarFraseFrequencia();
+    this.aviso=modificou
+     ? 'Totais da frequência atualizados no texto da ata (C, J, F, V e não informados). Clique em Salvar rascunho para gravar a alteração.'
+     : this.ata?.chamada?.id
+       ? 'Dados da frequência recarregados. O texto permanece inalterado se a frase tiver sido personalizada ou já estiver atualizada.'
+       : 'Frequência ainda não cadastrada; não há totais para apresentar.';
+    this.cdr.detectChanges();
+   },
+   error:e=>this.falha(e)
+  });
+ }
  get podeEditar():boolean{return !!this.ata?.podeEditar&&this.ata.situacao==='RASCUNHO';}
  listar():void {
   if(!this.unidadeId)return;
@@ -158,7 +219,7 @@ export class AtasReuniao implements OnInit {
   if(this.alterado&&!window.confirm('Descartar alterações não salvas?'))return;
   this.carregando=true;this.erro='';
   this.api.obter(id).pipe(finalize(()=>{this.carregando=false;this.cdr.detectChanges();})).subscribe({
-   next:ata=>{this.ata=ata;this.unidadeId=ata.unidadeId;this.agendaId=ata.agendaId;this.numeroAta=ata.numeroAta;this.dataPesquisa=ata.dataReuniao.slice(0,10);this.alterado=false;this.carregarAgendas();this.listar();this.cdr.detectChanges();},
+   next:ata=>{this.ata=ata;this.unidadeId=ata.unidadeId;this.agendaId=ata.agendaId;this.numeroAta=ata.numeroAta;this.dataPesquisa=ata.dataReuniao.slice(0,10);this.alterado=false;this.atualizarFraseFrequencia();this.carregarAgendas();this.listar();this.cdr.detectChanges();},
    error:e=>this.falha(e)
   });
  }
@@ -167,7 +228,7 @@ export class AtasReuniao implements OnInit {
   if(this.alterado&&!window.confirm('Descartar alterações não salvas?'))return;
   this.carregando=true;this.erro='';this.aviso='';
   this.api.gerar(String(this.agendaId),this.numeroAta??undefined).pipe(finalize(()=>{this.carregando=false;this.cdr.detectChanges();})).subscribe({
-   next:ata=>{this.ata=ata;this.unidadeId=ata.unidadeId;this.numeroAta=ata.numeroAta;this.dataPesquisa=ata.dataReuniao.slice(0,10);this.alterado=false;this.aviso=`Ata nº ${ata.numeroAta} disponível como ${ata.situacao}.`;this.listar();this.cdr.detectChanges();},
+   next:ata=>{this.ata=ata;this.unidadeId=ata.unidadeId;this.numeroAta=ata.numeroAta;this.dataPesquisa=ata.dataReuniao.slice(0,10);this.alterado=false;const atualizado=this.atualizarFraseFrequencia();this.aviso=atualizado?`Ata nº ${ata.numeroAta} aberta com totais atualizados. Salve o rascunho.`:`Ata nº ${ata.numeroAta} disponível como ${ata.situacao}.`;this.listar();this.cdr.detectChanges();},
    error:e=>this.falha(e)
   });
  }
@@ -218,7 +279,7 @@ export class AtasReuniao implements OnInit {
  /** Prévia visual do rascunho, mesmo sem chamada. Não conclui nem grava a ata. */
  imprimirPrevia():void {
   if(!this.ata)return;
-  imprimirAtaReuniao(this.ata,this.chamadaExibida(),true);
+  imprimirAtaReuniao(this.ata,this.chamadaExibida(),true,this.unidades.find(u=>u.id===this.ata?.unidadeId)?.tipo);
  }
  imprimir():void{
   if(!this.ata)return;
@@ -226,7 +287,7 @@ export class AtasReuniao implements OnInit {
    this.erro='Para imprimir a ata definitiva, conclua primeiro a chamada da frequência e a própria ata.';
    return;
   }
-  imprimirAtaReuniao(this.ata,this.chamadaExibida());
+  imprimirAtaReuniao(this.ata,this.chamadaExibida(),false,this.unidades.find(u=>u.id===this.ata?.unidadeId)?.tipo);
  }
  private falha(e:unknown):void{const x=e as {error?:{message?:string};message?:string};this.erro=x?.error?.message??x?.message??'Não foi possível concluir a operação.';this.cdr.detectChanges();}
 }

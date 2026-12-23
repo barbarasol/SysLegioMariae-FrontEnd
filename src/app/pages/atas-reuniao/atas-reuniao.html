@@ -50,7 +50,7 @@
     <small>Selecione a unidade pelo nome e a data da reunião. O sistema apresenta as agendas cadastradas e sugere o mesmo número para a ata. Os IDs internos não precisam ser informados.</small>
   </section>
   @if (unidadeId) {
-    <section class="painel historico"><div class="historico-cab"><h2>Atas da unidade</h2><button type="button" class="secundario" (click)="listar()">Atualizar</button></div>
+    <section class="painel historico"><div class="historico-cab"><h2>Atas da unidade</h2><button type="button" class="secundario" (click)="atualizar()" [disabled]="carregando || salvando || sobrepondo">{{carregando ? 'Atualizando...' : 'Atualizar'}}</button></div>
       <div class="lista-atas">
         @for (a of atas;track a.id) {
           <button type="button" [class.ativa]="a.id===ata?.id" (click)="abrir(a.id)">

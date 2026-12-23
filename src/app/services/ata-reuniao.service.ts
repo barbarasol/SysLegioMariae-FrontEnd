@@ -14,7 +14,7 @@ export interface LinhaChamadaAta {
 }
 export interface ChamadaAta {
   id:string|null; situacao:string|null; cabecalho:string;
-  linhas:LinhaChamadaAta[]; totalMarcacoes:number; aviso:string|null;
+  linhas:LinhaChamadaAta[]; totalMarcacoes:number; totalPresencas:number; totalJustificadas:number; totalFaltas:number; totalVagos:number; totalNaoInformados:number; aviso:string|null;
 }
 export interface AtaDetalhe extends AtaResumo {
   textoCabecalho:string; textoFim:string; chamada:ChamadaAta;
