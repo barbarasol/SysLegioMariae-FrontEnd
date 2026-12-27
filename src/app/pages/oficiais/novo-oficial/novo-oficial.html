@@ -398,7 +398,7 @@
 
           <div>
             <label>Cargo</label>
-            <select class="form-select" [(ngModel)]="dados.cargoId">
+            <select class="form-select" [(ngModel)]="dados.cargoId" (ngModelChange)="aoAlterarCargo()">
               <option [ngValue]="null">Selecione</option>
 
               @for (cargo of cargos; track cargo.id) {
@@ -415,6 +415,7 @@
             </div>
           }
 
+          @if (!diretorEspiritual) {
           <div>
             <label>N&uacute;mero do mandato</label>
             <input
@@ -424,9 +425,10 @@
               [(ngModel)]="dados.numeroMandato"
             />
           </div>
+          }
 
           <div>
-            <label>In&iacute;cio do mandato</label>
+            <label>{{ diretorEspiritual ? 'Início do exercício' : 'Início do mandato' }}</label>
             <input
               type="date"
               class="form-control"
@@ -435,16 +437,24 @@
             />
           </div>
 
+          @if (diretorEspiritual) {
           <div>
-            <label>Fim do mandato</label>
+            <label>Situação do cargo</label>
+            <div class="form-control" style="background:var(--bs-secondary-bg, #f5f5f5)">Vigente — prazo indeterminado</div>
+            <small class="campo-ajuda">Não há vencimento automático, número de mandato obrigatório ou data final. O encerramento poderá ser registrado posteriormente em Editar Oficial.</small>
+          </div>
+          } @else {
+          <div>
+            <label>Fim previsto do mandato</label>
             <input
               type="date"
               class="form-control"
               [min]="dados.dataInicio || null"
               [(ngModel)]="dados.dataFim"
             />
-            <small class="campo-ajuda">Preenchido automaticamente com mais 3 anos; pode ser alterado.</small>
+            <small class="campo-ajuda">Previsão de 3 anos a partir do início. Vencimento de prazo não encerra automaticamente o vínculo.</small>
           </div>
+          }
         </div>
       </div>
 
@@ -508,13 +518,13 @@
           </div>
 
           <div class="review-linha">
-            <span>In&iacute;cio do mandato</span>
+            <span>{{ diretorEspiritual ? 'Início do exercício' : 'Início do mandato' }}</span>
             <strong>{{ dados.dataInicio }}</strong>
           </div>
 
           <div class="review-linha">
-            <span>Fim do mandato</span>
-            <strong>{{ dados.dataFim || 'Não informado' }}</strong>
+            <span>{{ diretorEspiritual ? 'Prazo do exercício' : 'Fim previsto do mandato' }}</span>
+            <strong>{{ diretorEspiritual ? 'Indeterminado — Vigente' : (dados.dataFim || 'Não informado') }}</strong>
           </div>
 
           @if (dados.justificativa) {

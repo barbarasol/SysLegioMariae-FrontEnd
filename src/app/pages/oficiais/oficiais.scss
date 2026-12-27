@@ -992,3 +992,8 @@ $legio-birthday-bg: #fff8e3;
 .modal-oficial-info { font-size: .85rem; opacity:.8; margin: 12px 0; }
 .modal-oficial-acoes { justify-content:flex-end; margin-top:20px; }
 @media (max-width: 640px) { .modal-oficial-grid {grid-template-columns:1fr;} .modal-oficial {padding:16px;} }
+
+/* Prazo de mandato vencido (não se aplica ao Diretor Espiritual). */
+.tabela-scroll tr.oficial-cargo-vencido { background: #fff0f0; color: #a20b22; }
+.tabela-scroll tr.oficial-cargo-vencido td { border-bottom-color: #edb1b8; }
+.badge-prazo-vencido { display: inline-block; margin: 3px 0 0 6px; border-radius: 4px; padding: 2px 6px; background: #b00020; color: #fff; font-size: 11px; font-weight: 700; }

@@ -277,12 +277,27 @@ export class NovoOficial implements OnInit {
     return `${anoFim}-${String(mes).padStart(2, '0')}-${String(diaFim).padStart(2, '0')}`;
   }
 
+  /** A designação do Diretor Espiritual não tem prazo nem número de mandato obrigatório. */
+  aoAlterarCargo(): void {
+    if (this.diretorEspiritual) {
+      this.dados.dataFim = '';
+      this.dados.numeroMandato = null;
+    } else {
+      this.dados.dataFim = this.dataMaisTresAnos(this.dados.dataInicio);
+    }
+  }
+
   aoAlterarInicioMandato(valor: string): void {
     this.dados.dataInicio = valor || '';
-    this.dados.dataFim = this.dataMaisTresAnos(this.dados.dataInicio);
+    // Somente os demais oficiais têm previsão automática de 3 anos.
+    this.dados.dataFim = this.diretorEspiritual ? '' : this.dataMaisTresAnos(this.dados.dataInicio);
   }
 
   private mandatoValido(): boolean {
+    if (this.diretorEspiritual && this.dados.dataFim) {
+      this.toastService.erro('O Diretor Espiritual tem exercício por prazo indeterminado. O encerramento deve ser registrado na edição do vínculo.');
+      return false;
+    }
     if (this.dados.dataFim && this.dados.dataFim < this.dados.dataInicio) {
       this.toastService.erro('O fim do mandato nao pode ser anterior ao inicio.');
       return false;
@@ -539,9 +554,9 @@ export class NovoOficial implements OnInit {
 
       unidadeId: this.dados.unidadeId,
       cargoId: Number(this.dados.cargoId),
-      numeroMandato: this.dados.numeroMandato,
+      numeroMandato: this.diretorEspiritual ? null : this.dados.numeroMandato,
       dataInicio: this.dados.dataInicio,
-      dataFim: this.dados.dataFim || null,
+      dataFim: this.diretorEspiritual ? null : (this.dados.dataFim || null),
 
       justificativa: this.dados.justificativa
     };

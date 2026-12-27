@@ -12,6 +12,7 @@ export interface Oficial {
   telefone: string | null;
 
   dataNascimento: string | null;
+  dtOrdenacaoPresbiteral: string | null;
   diaAniversario: number | null;
   mesAniversario: number | null;
   idade: number | null;
@@ -31,9 +32,23 @@ export interface Oficial {
   dataFim: string | null;
   /** Meses completos desde o início do mandato. */
   mesesMandato: number | null;
-  /** Fim previsto: 12 meses após o início. */
+  /** Fim previsto: 36 meses após o início (exceto Diretor Espiritual). */
   fimPrevisto: string | null;
   mandatoVigente: boolean;
+  cargoVencido: boolean;
+  /** Vinculo cadastral do cargo, independente do status do membro. */
+  vinculoAtivo: boolean;
+
+  /** Endereço residencial cadastrado para o oficial. */
+  enderecoLogradouro: string | null;
+  enderecoNumero: string | null;
+  enderecoComplemento: string | null;
+  enderecoBairro: string | null;
+  enderecoCep: string | null;
+  enderecoLocalidade: string | null;
+  enderecoRa: string | null;
+  enderecoMunicipio: string | null;
+  enderecoUf: string | null;
 
   status: string;
 }
@@ -73,11 +88,13 @@ export interface CargoOficial {
 }
 
 export interface FiltrosOficiais {
+  abrangencia?: 'SOMENTE_UNIDADE' | 'FILIADAS_DIRETAS';
   busca?: string | null;
   unidadeId?: string | null;
   tipoUnidade?: string | null;
   cargo?: string | null;
   somenteVigentes?: boolean;
+  somenteVencidos?: boolean;
 }
 
 /** Nome do mês em português, para o calendário. */
@@ -117,6 +134,8 @@ export interface AtualizarOficial {
   numeroMandato: number | null;
   dataInicio: string;
   dataFim: string | null;
+  /** Situação administrativa deste vínculo de cargo. */
+  vinculoAtivo: boolean;
 }
 
 /** Detalhes de endereço resolvidos pela referência ao município. */

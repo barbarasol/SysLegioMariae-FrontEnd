@@ -35,6 +35,7 @@ export class OficialService {
 
     if (filtros.unidadeId) {
       params = params.set('unidadeId', filtros.unidadeId);
+      if (filtros.abrangencia) params = params.set('abrangencia', filtros.abrangencia);
     }
 
     if (filtros.cargo) {
@@ -43,6 +44,9 @@ export class OficialService {
 
     if (filtros.somenteVigentes) {
       params = params.set('vigentes', 'true');
+    }
+    if (filtros.somenteVencidos) {
+      params = params.set('vencidos', 'true');
     }
 
     return this.http.get<Oficial[]>(
@@ -58,7 +62,7 @@ export class OficialService {
   aniversariantes(
     mes?: number | null,
     dias?: number,
-    filtros: Pick<FiltrosOficiais, 'unidadeId' | 'tipoUnidade'> = {}
+    filtros: Pick<FiltrosOficiais, 'unidadeId' | 'tipoUnidade' | 'abrangencia'> = {}
   ): Observable<Aniversariante[]> {
     let params = new HttpParams();
 
@@ -69,6 +73,7 @@ export class OficialService {
     }
 
     if (filtros.unidadeId) params = params.set('unidadeId', filtros.unidadeId);
+    if (filtros.abrangencia && filtros.unidadeId) params = params.set('abrangencia', filtros.abrangencia);
     if (filtros.tipoUnidade) params = params.set('tipoUnidade', filtros.tipoUnidade);
 
     return this.http.get<Aniversariante[]>(
@@ -77,7 +82,7 @@ export class OficialService {
     );
   }
 
-  resumo(mes?: number, filtros: Pick<FiltrosOficiais, 'unidadeId' | 'tipoUnidade'> = {}): Observable<ResumoOficiais> {
+  resumo(mes?: number, filtros: Pick<FiltrosOficiais, 'unidadeId' | 'tipoUnidade' | 'abrangencia'> = {}): Observable<ResumoOficiais> {
     let params = new HttpParams();
 
     if (mes) {
@@ -85,6 +90,7 @@ export class OficialService {
     }
 
     if (filtros.unidadeId) params = params.set('unidadeId', filtros.unidadeId);
+    if (filtros.abrangencia && filtros.unidadeId) params = params.set('abrangencia', filtros.abrangencia);
     if (filtros.tipoUnidade) params = params.set('tipoUnidade', filtros.tipoUnidade);
 
     return this.http.get<ResumoOficiais>(

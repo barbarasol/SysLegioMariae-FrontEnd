@@ -48,7 +48,8 @@ export class Oficiais implements OnInit {
   filtros: FiltrosOficiais = {
     busca: '',
     cargo: '',
-    somenteVigentes: false
+    somenteVigentes: false,
+    somenteVencidos: false
   };
 
   carregando = false;
@@ -56,6 +57,7 @@ export class Oficiais implements OnInit {
   unidadesDisponiveis: UnidadeOficialAcessivel[] = [];
   tipoUnidadeSelecionado = '';
   unidadeIdSelecionada = '';
+  abrangenciaSelecionada: 'SOMENTE_UNIDADE' | 'FILIADAS_DIRETAS' = 'SOMENTE_UNIDADE';
   carregandoUnidades = false;
 
   get unidadesFiltradasPorTipo(): UnidadeOficialAcessivel[] {
@@ -83,9 +85,10 @@ export class Oficiais implements OnInit {
       });
   }
 
-  private filtrosUnidades(): { unidadeId?: string; tipoUnidade?: string } {
+  private filtrosUnidades(): { unidadeId?: string; tipoUnidade?: string; abrangencia?: 'SOMENTE_UNIDADE' | 'FILIADAS_DIRETAS' } {
     return {
       unidadeId: this.unidadeIdSelecionada || undefined,
+      abrangencia: this.unidadeIdSelecionada ? this.abrangenciaSelecionada : undefined,
       tipoUnidade: this.tipoUnidadeSelecionado || undefined
     };
   }
@@ -267,6 +270,10 @@ export class Oficiais implements OnInit {
     this.formularioEdicao = null;
   }
 
+  private hojeLocal(): string {
+    return new Date().toLocaleDateString('en-CA', {timeZone:'America/Sao_Paulo'});
+  }
+
   salvarEdicao(): void {
     if (!this.oficialEditando || !this.formularioEdicao || this.salvandoEdicao) return;
     const dados = this.formularioEdicao;
@@ -285,6 +292,17 @@ export class Oficiais implements OnInit {
         return;
       }
     }
+
+    if (!dados.vinculoAtivo && (!dados.dataFim || dados.dataFim > this.hojeLocal())) {
+      this.toastService.erro('Para encerrar o exercício, informe uma data final igual ou anterior a hoje.');
+      return;
+    }
+    if (dados.vinculoAtivo && dados.dataFim && dados.dataFim < this.hojeLocal()) {
+      this.toastService.erro('Vigente: a data final não pode estar no passado.');
+      return;
+    }
+    if (dados.vinculoAtivo !== this.oficialEditando.vinculoAtivo &&
+        !window.confirm(dados.vinculoAtivo ? 'Reativar este vínculo de cargo?' : 'Encerrar este vínculo de cargo, preservando o histórico?')) return;
 
     // O formulário conserva a máscara; somente o payload usa E.164.
     const payload: AtualizarOficial = {
@@ -545,6 +563,184 @@ export class Oficiais implements OnInit {
     }
   }
 
+  /** Seleção exclusiva: todos, vigentes ou com prazo vencido. */
+  get situacaoFiltro(): string {
+    return this.filtros.somenteVencidos ? 'VENCIDOS' : this.filtros.somenteVigentes ? 'VIGENTES' : 'TODOS';
+  }
+  set situacaoFiltro(valor: string) {
+    this.filtros.somenteVigentes = valor === 'VIGENTES';
+    this.filtros.somenteVencidos = valor === 'VENCIDOS';
+  }
+
+  /**
+   * Relação em estilo de cadastro de conselhos: uma seção por unidade,
+   * ordenada pelo tipo hierárquico, nome e ordem dos cargos.
+   * Cada unidade inicia uma folha nova (A4 paisagem).
+   */
+  imprimirOficiais(): void {
+    const janela = window.open('', '_blank', 'width=1150,height=830');
+    if (!janela) {
+      this.toastService.erro('Permita pop-ups para imprimir a relação de oficiais.');
+      return;
+    }
+    const esc = (valor: unknown): string => String(valor ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const data = (valor: string | null | undefined): string => {
+      if (!valor) return '—';
+      const v = valor.slice(0, 10);
+      return /^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v.slice(8)}/${v.slice(5,7)}/${v.slice(0,4)}` : v;
+    };
+    // Denominação padronizada exclusivamente para a impressão.
+    // Não altera o cargo original nem os registros do banco de dados.
+    const nomeCargoImpressao = (nome: string): string => {
+      const normalizado = (nome || '').normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+      if (/^ASSISTENTE\s+(?:DE|DO|DA)\s+SECRETARI[OA]$/.test(normalizado)) return '2º Secretário';
+      if (/^ASSISTENTE\s+(?:DE|DO|DA)\s+TESOUREIR[OA]$/.test(normalizado)) return '2º Tesoureiro';
+      return nome;
+    };
+    const comparador = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
+    const ordemConselhos = [
+      'SENATUS', 'REGIA', 'COMITIUM', 'CURIA', 'PRAESIDIUM'
+    ];
+    const posTipo = (tipo: string): number => {
+      const indice = ordemConselhos.indexOf((tipo || '').toUpperCase());
+      return indice < 0 ? ordemConselhos.length : indice;
+    };
+    const unidades = new Map<string, Oficial[]>();
+    for (const oficial of this.oficiais) {
+      const chave = oficial.unidadeId;
+      if (!unidades.has(chave)) unidades.set(chave, []);
+      unidades.get(chave)!.push(oficial);
+    }
+    const grupos = [...unidades.values()].sort((a, b) => {
+      const x = a[0], y = b[0];
+      return posTipo(x.unidadeTipo) - posTipo(y.unidadeTipo)
+        || comparador.compare(x.unidadeTipo, y.unidadeTipo)
+        || comparador.compare(x.unidadeNome, y.unidadeNome)
+        || comparador.compare(x.cidade || '', y.cidade || '')
+        || x.unidadeId.localeCompare(y.unidadeId);
+    });
+    const abrangenciaRelatorio = this.unidadeIdSelecionada
+      ? `${this.abrangenciaSelecionada === 'FILIADAS_DIRETAS' ? 'Filiadas diretamente a' : 'Somente'} ${this.unidadesDisponiveis.find(u => u.id === this.unidadeIdSelecionada)?.nome ?? ''}`
+      : 'Todas as unidades autorizadas';
+    const filtro = this.situacaoFiltro === 'VENCIDOS'
+      ? 'Cargos vencidos' : this.situacaoFiltro === 'VIGENTES' ? 'Somente vigentes' : 'Todos';
+    const agora = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+    const vexillumSrc = new URL('relatorios/Vexillum_Legionis.jpg', document.baseURI).href;
+    const cabecalho = (subtitulo: string, quantidade: number): string => `
+      <header>
+        <img class="vexillum" src="${esc(vexillumSrc)}" alt="Vexillum Legionis">
+        <h2>LEGIÃO DE MARIA</h2>
+        <h1>RELAÇÃO DE OFICIAIS</h1>
+        <p>${esc(subtitulo)}</p>
+        <p class="metadados">${esc(abrangenciaRelatorio)} · ${esc(filtro)} · ${quantidade} oficial(is) · ${esc(agora)}</p>
+      </header>`;
+    const secoes = grupos.map((oficiaisUnidade, i) => {
+      const unidade = oficiaisUnidade[0];
+      const oficiaisOrdenados = [...oficiaisUnidade].sort((x, y) =>
+        (x.ordemCargo ?? 999) - (y.ordemCargo ?? 999)
+        || comparador.compare(x.cargoNome, y.cargoNome)
+        || comparador.compare(x.nomePreferido || x.nome, y.nomePreferido || y.nome)
+      );
+      const linhas = oficiaisOrdenados.map((oficial, indice) => {
+        const vencido = oficial.cargoVencido && oficial.cargo !== 'DIRETOR_ESPIRITUAL';
+        const situacao = !oficial.mandatoVigente ? 'Encerrado'
+          : vencido ? 'Vigente — prazo vencido' : 'Vigente';
+        const periodo = oficial.cargo === 'DIRETOR_ESPIRITUAL'
+          ? 'Prazo indeterminado'
+          : oficial.numeroMandato ? `${oficial.numeroMandato}º mandato` : 'Mandato não informado';
+        const telefone = [oficial.celular, oficial.telefone]
+          .filter((v): v is string => !!v)
+          .map(v => this.formatarTelefoneInternacional(v))
+          .join(' / ');
+        const contato = [telefone, oficial.email].filter(Boolean).map(esc).join('<br>') || '—';
+        const enderecoLinha1 = [oficial.enderecoLogradouro, oficial.enderecoNumero,
+          oficial.enderecoComplemento].filter(Boolean).join(', ');
+        const enderecoLinha2 = [oficial.enderecoBairro, oficial.enderecoLocalidade,
+          oficial.enderecoRa].filter(Boolean).join(' · ');
+        const cidadeUf = [oficial.enderecoMunicipio, oficial.enderecoUf].filter(Boolean).join(' / ');
+        const endereco = [enderecoLinha1, enderecoLinha2, cidadeUf,
+          oficial.enderecoCep ? `CEP ${oficial.enderecoCep}` : '']
+          .filter(Boolean).map(esc).join('<br>') || '—';
+        const diretorEspiritual = oficial.cargo === 'DIRETOR_ESPIRITUAL';
+        const nascimento = oficial.dataNascimento
+          ? data(oficial.dataNascimento) + (oficial.idade !== null ? `<small>${oficial.idade} anos</small>` : '')
+          : '—';
+        // Conta apenas anos completos desde a ordenação, na data local do relatório.
+        // Data ausente ou futura não deve produzir idade de ordenação fictícia.
+        const hojeLocal = new Intl.DateTimeFormat('sv-SE', {
+          timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit'
+        }).format(new Date());
+        const anosOrdenacao = (() => {
+          const ordenacao = oficial.dtOrdenacaoPresbiteral?.slice(0, 10) ?? '';
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(ordenacao) || ordenacao > hojeLocal) return null;
+          const [ano, mes, dia] = ordenacao.split('-').map(Number);
+          const [anoAtual, mesAtual, diaAtual] = hojeLocal.split('-').map(Number);
+          return anoAtual - ano - (mesAtual < mes || (mesAtual === mes && diaAtual < dia) ? 1 : 0);
+        })();
+        const nascimentoOrdenacao = diretorEspiritual
+          ? `${nascimento}<small><strong>Ordenação:</strong> ${data(oficial.dtOrdenacaoPresbiteral)}</small>`
+            + (anosOrdenacao !== null
+              ? `<small><strong>Tempo de ordenação:</strong> ${anosOrdenacao} ${anosOrdenacao === 1 ? 'ano' : 'anos'}</small>`
+              : '')
+          : nascimento;
+        return `<tr class="${vencido ? 'vencido' : ''}">
+          <td class="indice">${indice + 1}</td>
+          <td class="cargo">${esc(nomeCargoImpressao(oficial.cargoNome))}</td>
+          <td class="nome"><strong>${esc(oficial.nomePreferido || oficial.nome)}</strong>${oficial.nomePreferido ? `<small>${esc(oficial.nome)}</small>` : ''}</td>
+          <td class="contato">${contato}</td>
+          <td class="endereco">${endereco}</td>
+          <td class="mandato">${data(oficial.dataInicio)}${oficial.dataFim ? ` a ${data(oficial.dataFim)}` : ''}<small>${esc(periodo)}</small></td>
+          <td class="nascimento">${nascimentoOrdenacao}</td>
+          <td class="situacao">${esc(situacao)}<small>${esc(oficial.status)}</small></td>
+        </tr>`;
+      }).join('');
+      const denominacao = `${unidade.unidadeTipo} ${unidade.unidadeNome}`.trim();
+      const local = [unidade.cidade, unidade.estadoRegiao].filter(Boolean).join(' / ');
+      return `<section class="unidade-pagina ${i ? 'nova-pagina' : ''}">
+        ${cabecalho(denominacao, oficiaisUnidade.length)}
+        <div class="unidade-meta"><strong>${esc(denominacao)}</strong>${local ? ` · ${esc(local)}` : ''}</div>
+        <table><colgroup><col class="c-num"><col class="c-cargo"><col class="c-nome"><col class="c-contato"><col class="c-endereco"><col class="c-mandato"><col class="c-nascimento"><col class="c-situacao"></colgroup>
+          <thead><tr><th>Nº</th><th>Cargo</th><th>Oficial</th><th>Contato</th><th>Endereço do oficial</th><th>Mandato / Exercício</th><th>Nascimento / Idade / Ordenação</th><th>Situação</th></tr></thead>
+          <tbody>${linhas}</tbody>
+        </table>
+      </section>`;
+    }).join('');
+    const vazio = `<section class="unidade-pagina">${cabecalho('Nenhuma unidade encontrada', 0)}
+      <p>Nenhum oficial corresponde aos filtros selecionados.</p></section>`;
+    const pagina = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+      <title>Relação de Oficiais por Unidade</title><style>
+      @page{size:A4 landscape;margin:12mm 12mm 18mm}
+      *{box-sizing:border-box}body{font:10px Arial,sans-serif;color:#242424;margin:0}
+      .unidade-pagina{break-inside:auto;page-break-inside:auto}
+      .nova-pagina{break-before:page;page-break-before:always}
+      header{position:relative;min-height:17mm;text-align:center;border-bottom:2px solid #94333a;padding:2mm 17mm 3mm;margin-bottom:3mm}
+      header .vexillum{position:absolute;left:0;top:0;width:10mm;height:13mm;object-fit:contain}
+      h1{font-size:15px;margin:1mm 0}h2{font-size:11px;margin:0}header p{margin:1mm 0;font-size:10px}
+      .metadados{font-size:8px;color:#555}.unidade-meta{font-size:11px;padding:2mm 1mm 3mm}
+      table{border-collapse:collapse;width:100%;table-layout:fixed}
+      th,td{border:1px solid #777;padding:2.2mm 1.8mm;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+      th{background:#f0ebeb;font-size:9px}td{font-size:9px}
+      col.c-num{width:3%}col.c-cargo{width:10%}col.c-nome{width:19%}col.c-contato{width:14%}
+      col.c-endereco{width:21%}col.c-mandato{width:13%}col.c-nascimento{width:11%}col.c-situacao{width:9%}
+      td.indice{text-align:center}small{display:block;color:#555;margin-top:1mm}
+      .vencido{color:#ad0924;background:#fff0f0}
+      tr{break-inside:avoid;page-break-inside:avoid}thead{display:table-header-group}
+      footer{position:fixed;bottom:-12mm;left:0;right:0;padding-top:2mm;border-top:1px solid #aaa;
+        text-align:center;font-size:9px;background:#fff;color:#555}
+      @media print{.vencido{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+      </style></head><body>
+      ${secoes || vazio}
+      <footer>www.syslegiomariae.com.br</footer>
+      <script>window.addEventListener('load',async()=>{await Promise.all(Array.from(document.images).map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;})));window.print();});<\/script>
+      </body></html>`;
+    janela.document.open();
+    janela.document.write(pagina);
+    janela.document.close();
+  }
+
   filtrar(): void {
     this.carregar();
     this.carregarResumo();
@@ -554,10 +750,12 @@ export class Oficiais implements OnInit {
   limparFiltros(): void {
     this.tipoUnidadeSelecionado = '';
     this.unidadeIdSelecionada = '';
+    this.abrangenciaSelecionada = 'SOMENTE_UNIDADE';
     this.filtros = {
       busca: '',
       cargo: '',
-      somenteVigentes: false
+      somenteVigentes: false,
+    somenteVencidos: false
     };
 
     this.carregar();
@@ -890,7 +1088,8 @@ export class Oficiais implements OnInit {
           cargo: dados.cargo,
           numeroMandato: dados.numeroMandato,
           dataInicio: dados.dataInicio,
-          dataFim: dados.dataFim
+          dataFim: dados.dataFim,
+          vinculoAtivo: dados.vinculoAtivo
         };
         this.carregarCatalogosEndereco(dados);
         this.cdr.detectChanges();

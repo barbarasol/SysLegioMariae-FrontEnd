@@ -116,6 +116,18 @@
         </div>
 
         <div class="filter-field">
+          <label for="abrangenciaOficial">Abrangência da unidade</label>
+          <select id="abrangenciaOficial" class="form-select"
+            [(ngModel)]="abrangenciaSelecionada" [disabled]="!unidadeIdSelecionada">
+            <option value="SOMENTE_UNIDADE">Somente da unidade</option>
+            <option value="FILIADAS_DIRETAS">Todas as unidades filiadas diretamente</option>
+          </select>
+          @if (!unidadeIdSelecionada) {
+            <small>Selecione uma unidade para escolher a abrangência.</small>
+          }
+        </div>
+
+        <div class="filter-field">
           <label for="busca">Buscar</label>
           <input
             id="busca"
@@ -143,19 +155,21 @@
           </select>
         </div>
 
-        <div class="filter-field filter-checkbox">
-          <label class="checkbox-item">
-            <input
-              type="checkbox"
-              [(ngModel)]="filtros.somenteVigentes"
-            />
-            Somente mandatos vigentes
-          </label>
+        <div class="filter-field">
+          <label for="situacaoMandatoOficial">Situação do cargo</label>
+          <select id="situacaoMandatoOficial" class="form-select" [(ngModel)]="situacaoFiltro">
+            <option value="TODOS">Todos</option>
+            <option value="VIGENTES">Somente vigentes</option>
+            <option value="VENCIDOS">Cargos vencidos</option>
+          </select>
         </div>
 
       </div>
 
       <div class="filter-actions">
+        <button type="button" class="btn btn-outline-secondary" (click)="imprimirOficiais()" [disabled]="carregando">
+          <i class="bi bi-printer"></i> Imprimir
+        </button>
         <button class="btn btn-primary" (click)="filtrar()">
           Filtrar
         </button>
@@ -203,7 +217,7 @@
                 <th>Unidade</th>
                 <th>Contato</th>
                 <th>Aniversário</th>
-                <th>Mandato</th>
+                <th>Mandato / exercício</th>
                 <th>Status</th>
                 <th class="col-acoes">A&ccedil;&otilde;es</th>
               </tr>
@@ -211,7 +225,7 @@
 
             <tbody>
               @for (oficial of oficiais; track oficial.id) {
-                <tr>
+                <tr [class.oficial-cargo-vencido]="oficial.cargoVencido">
                   <td>
                     <strong>
                       {{ oficial.nomePreferido || oficial.nome }}
@@ -235,7 +249,7 @@
                       {{ oficial.cargoNome }}
                     </span>
 
-                    @if (oficial.numeroMandato) {
+                    @if (oficial.numeroMandato && oficial.cargo !== 'DIRETOR_ESPIRITUAL') {
                       <span class="badge-cargo">
                         {{ oficial.numeroMandato }}º mandato
                       </span>
@@ -296,7 +310,7 @@
 
                   <td class="col-mandato">
                     <span class="mandato-tempo">
-                      {{ tempoMandato(oficial) }}
+                      {{ oficial.cargo === 'DIRETOR_ESPIRITUAL' ? 'Prazo indeterminado' : tempoMandato(oficial) }}
                     </span>
 
                     <span class="unidade-meta">
@@ -309,6 +323,9 @@
 
                     @if (oficial.mandatoVigente) {
                       <span class="badge-vigente">Vigente</span>
+                      @if (oficial.cargoVencido) {
+                        <span class="badge-prazo-vencido">Prazo vencido</span>
+                      }
                     } @else {
                       <span class="badge-encerrado">Encerrado</span>
                     }
@@ -346,14 +363,16 @@
                         <i class="bi bi-pencil"></i>
                       </button>
 
+                      @if (oficial.mandatoVigente) {
                       <button
                         type="button"
                         class="btn-acao btn-excluir"
-                        title="Excluir oficial"
+                        title="Encerrar exercício do oficial"
                         (click)="excluirOficial(oficial)"
                       >
-                        <i class="bi bi-trash"></i>
+                        <i class="bi bi-person-dash"></i>
                       </button>
+                      }
                       }
                     </div>
                   </td>
@@ -691,11 +710,24 @@
               @for (cargo of cargos; track cargo.codigo) { <option [value]="cargo.codigo">{{ cargo.nome }}</option> }
             </select>
           </label>
-          <label>Nº mandato <input class="form-control" type="number" min="1" max="100" [(ngModel)]="formularioEdicao.numeroMandato" /></label>
+          @if (!diretorEspiritualEdicao) {
+            <label>Nº mandato <input class="form-control" type="number" min="1" max="100" [(ngModel)]="formularioEdicao.numeroMandato" /></label>
+          } @else {
+            <div class="modal-oficial-info">Diretor Espiritual: exercício por prazo indeterminado, sem renovação automática.</div>
+          }
           <label>Início do mandato <input class="form-control" type="date" [(ngModel)]="formularioEdicao.dataInicio" /></label>
-          <label>Fim do mandato <input class="form-control" type="date" [(ngModel)]="formularioEdicao.dataFim" /></label>
+          <label>{{ diretorEspiritualEdicao ? 'Fim do exercício (se encerrado)' : 'Fim do mandato' }}
+            <input class="form-control" type="date" [(ngModel)]="formularioEdicao.dataFim" />
+          </label>
+          <label>Situação do cargo
+            <select class="form-select" [(ngModel)]="formularioEdicao.vinculoAtivo">
+              <option [ngValue]="true">Vigente</option>
+              <option [ngValue]="false">Encerrado</option>
+            </select>
+            <small class="modal-oficial-info">Para encerrar, informe a data final. Não altera o status do membro.</small>
+          </label>
         </div>
-        <p class="modal-oficial-info">Os dados pessoais são compartilhados com o cadastro do membro. A alteração será refletida nos demais módulos.</p>
+        <p class="modal-oficial-info">O status do membro é alterado exclusivamente no cadastro de Membros. Os dados pessoais continuam compartilhados entre os módulos.</p>
         <div class="modal-oficial-acoes">
           <button type="button" class="btn btn-outline-secondary" (click)="fecharEdicao()" [disabled]="salvandoEdicao">Cancelar</button>
           <button type="button" class="btn btn-primary" (click)="salvarEdicao()" [disabled]="salvandoEdicao">
