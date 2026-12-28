@@ -27,6 +27,10 @@ export interface SolicitacaoOficial {
   unidadeTipo: string;
   cidade: string | null;
   estadoRegiao: string | null;
+  /** Localizacao da unidade, independente do endereco do oficial. */
+  subdivisaoLocalNome?: string | null;
+  municipioNome?: string | null;
+  ufSigla?: string | null;
 
   cargoId: number;
   cargoCodigo: string;

@@ -85,6 +85,34 @@ export class NovoOficial implements OnInit {
   unidadesFiltradas: UnidadeOpcao[] = [];
   unidadeEscolhida: UnidadeOpcao | null = null;
   mostrarListaUnidades = false;
+  /** Ultima unidade escolhida neste perfil de navegador. */
+  private readonly chaveUltimaUnidade = 'syslm:novo-oficial:ultima-unidade-id';
+
+  private recuperarUltimaUnidade(): void {
+    try {
+      const id = localStorage.getItem(this.chaveUltimaUnidade);
+      if (!id) return;
+      const unidade = this.unidades.find(u => u.id === id);
+      if (!unidade) {
+        localStorage.removeItem(this.chaveUltimaUnidade);
+        return;
+      }
+      this.unidadeEscolhida = unidade;
+      this.dados.unidadeId = unidade.id;
+      this.termoUnidade = `${unidade.tipo} - ${unidade.nome}`;
+      this.mostrarListaUnidades = false;
+    } catch {
+      // Armazenamento indisponivel: mantem a escolha manual.
+    }
+  }
+
+  private guardarUltimaUnidade(id: string): void {
+    try {
+      localStorage.setItem(this.chaveUltimaUnidade, id);
+    } catch {
+      // Falha de armazenamento nao impede o cadastro.
+    }
+  }
 
 
   // ---- Membro existente ----
@@ -346,6 +374,7 @@ export class NovoOficial implements OnInit {
       next: (catalogos) => {
         this.unidades = catalogos.unidades;
         this.cargos = catalogos.cargos;
+        this.recuperarUltimaUnidade();
       },
       error: (error: HttpErrorResponse) => {
         this.toastService.erro(
@@ -392,6 +421,7 @@ export class NovoOficial implements OnInit {
   escolherUnidade(unidade: UnidadeOpcao): void {
     this.unidadeEscolhida = unidade;
     this.dados.unidadeId = unidade.id;
+    this.guardarUltimaUnidade(unidade.id);
     this.termoUnidade = `${unidade.tipo} - ${unidade.nome}`;
     this.mostrarListaUnidades = false;
   }

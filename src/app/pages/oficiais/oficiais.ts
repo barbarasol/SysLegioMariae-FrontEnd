@@ -297,10 +297,6 @@ export class Oficiais implements OnInit {
       this.toastService.erro('Para encerrar o exercício, informe uma data final igual ou anterior a hoje.');
       return;
     }
-    if (dados.vinculoAtivo && dados.dataFim && dados.dataFim < this.hojeLocal()) {
-      this.toastService.erro('Vigente: a data final não pode estar no passado.');
-      return;
-    }
     if (dados.vinculoAtivo !== this.oficialEditando.vinculoAtivo &&
         !window.confirm(dados.vinculoAtivo ? 'Reativar este vínculo de cargo?' : 'Encerrar este vínculo de cargo, preservando o histórico?')) return;
 
@@ -647,7 +643,7 @@ export class Oficiais implements OnInit {
       const linhas = oficiaisOrdenados.map((oficial, indice) => {
         const vencido = oficial.cargoVencido && oficial.cargo !== 'DIRETOR_ESPIRITUAL';
         const situacao = !oficial.mandatoVigente ? 'Encerrado'
-          : vencido ? 'Vigente — prazo vencido' : 'Vigente';
+          : vencido ? 'Vigente — Cargo Vencido' : 'Vigente';
         const periodo = oficial.cargo === 'DIRETOR_ESPIRITUAL'
           ? 'Prazo indeterminado'
           : oficial.numeroMandato ? `${oficial.numeroMandato}º mandato` : 'Mandato não informado';

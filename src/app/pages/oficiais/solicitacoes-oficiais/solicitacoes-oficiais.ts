@@ -226,6 +226,19 @@ export class SolicitacoesOficiais implements OnInit {
     return `${partes[2]}/${partes[1]}/${partes[0]}`;
   }
 
+  /** RA, municipio e UF da UNIDADE; campos ausentes nao geram separadores vazios. */
+  localizacaoUnidade(solicitacao: SolicitacaoOficial): string {
+    const ra = (solicitacao.subdivisaoLocalNome || '').trim();
+    const municipio = (solicitacao.municipioNome || solicitacao.cidade || '').trim();
+    const uf = (solicitacao.ufSigla || solicitacao.estadoRegiao || '').trim();
+    // A cidade legada pode trazer a localizacao completa; nao repetir a RA/UF.
+    if (!solicitacao.municipioNome && municipio.includes(' — ')) {
+      return municipio;
+    }
+    const partes = [ra, municipio, uf].filter(Boolean);
+    return partes.join(' — ');
+  }
+
   contato(solicitacao: SolicitacaoOficial): string {
     return (
       solicitacao.celular ||

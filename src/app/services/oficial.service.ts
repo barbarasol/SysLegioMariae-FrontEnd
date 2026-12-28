@@ -4,7 +4,17 @@ import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import type { AtualizarOficial, OficialDetalhe } from '../models/oficial.model';
 
-export interface UnidadeOficialAcessivel { id: string; nome: string; tipo: string; tipoNome: string; podeEditar: boolean; }
+export interface UnidadeOficialAcessivel {
+  id: string;
+  nome: string;
+  tipo: string;
+  tipoNome: string;
+  podeEditar: boolean;
+  /** Endereço da própria unidade, não da igreja-sede. */
+  raNome: string | null;
+  municipioNome: string | null;
+  ufSigla: string | null;
+}
 import {
   Aniversariante,
   CargoOficial,

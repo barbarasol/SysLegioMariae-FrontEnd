@@ -639,3 +639,27 @@ display: flex;
     margin: 0;
   }
 }
+/* Identifica a pessoa cujo cargo esta sendo cadastrado, na etapa 2. */
+.oficial-em-cadastro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  padding: 10px 14px;
+  margin: 12px 0 18px;
+  border: 1px solid #dfcad0;
+  border-left: 4px solid #a52a3c;
+  border-radius: 6px;
+  background: #fff8f9;
+}
+
+.oficial-em-cadastro__rotulo {
+  font-size: 0.85rem;
+  color: #6b4a51;
+}
+
+.oficial-em-cadastro__nome {
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  color: #64202e;
+}

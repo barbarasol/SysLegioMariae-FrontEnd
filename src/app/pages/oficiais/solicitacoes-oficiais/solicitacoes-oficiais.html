@@ -148,7 +148,10 @@
 
           <div>
             <strong>Unidade:</strong>
-            {{ solicitacao.unidadeTipo }} - {{ solicitacao.unidadeNome }}
+            {{ solicitacao.unidadeTipo }} {{ solicitacao.unidadeNome }}
+              @if (localizacaoUnidade(solicitacao)) {
+                — {{ localizacaoUnidade(solicitacao) }}
+              }
           </div>
 
           <div>

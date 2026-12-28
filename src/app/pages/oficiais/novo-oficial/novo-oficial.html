@@ -331,6 +331,15 @@
       <div class="form-section">
         <h4>Cargo e unidade</h4>
 
+        <div class="oficial-em-cadastro" aria-label="Oficial selecionado para o cargo">
+          <span class="oficial-em-cadastro__rotulo">Oficial</span>
+          <strong class="oficial-em-cadastro__nome">
+            {{ origem === 'MEMBRO_EXISTENTE'
+                ? (membroSelecionado?.nomePreferido || membroSelecionado?.nome || '-')
+                : (dados.pessoaNomePreferido || dados.pessoaNome || '-') }}
+          </strong>
+        </div>
+
         <div class="form-grid">
           <div class="busca-select">
             <label>Unidade</label>

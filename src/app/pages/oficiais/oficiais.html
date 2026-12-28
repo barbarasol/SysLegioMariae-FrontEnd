@@ -110,7 +110,7 @@
             [disabled]="carregandoUnidades">
             <option value="">Todas as unidades</option>
             @for (unidade of unidadesFiltradasPorTipo; track unidade.id) {
-              <option [value]="unidade.id">{{ unidade.tipoNome }} — {{ unidade.nome }}</option>
+              <option [value]="unidade.id">{{ unidade.tipoNome.toLocaleUpperCase('pt-BR') }} {{ unidade.nome }}{{ unidade.raNome ? ' - ' + unidade.raNome : '' }}{{ unidade.municipioNome ? ' - ' + unidade.municipioNome : '' }}{{ unidade.ufSigla ? ' - ' + unidade.ufSigla : '' }}</option>
             }
           </select>
         </div>
@@ -324,7 +324,7 @@
                     @if (oficial.mandatoVigente) {
                       <span class="badge-vigente">Vigente</span>
                       @if (oficial.cargoVencido) {
-                        <span class="badge-prazo-vencido">Prazo vencido</span>
+                        <span class="badge-prazo-vencido">Cargo Vencido</span>
                       }
                     } @else {
                       <span class="badge-encerrado">Encerrado</span>
