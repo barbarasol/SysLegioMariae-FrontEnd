@@ -798,9 +798,14 @@
                   <i class="bi bi-pencil"></i>
                 </button>
 
-                <button class="btn btn-sm btn-danger">
-                  <i class="bi bi-trash"></i>
-                </button>
+                @if (podeExcluirMembro(membro)) {
+                  <button type="button" class="btn btn-sm btn-outline-danger"
+                    (click)="abrirExclusaoMembro(membro)"
+                    [disabled]="excluindoCadastro || carregandoEdicao || salvandoEdicao"
+                    title="Excluir lançamento incorreto" aria-label="Excluir cadastro do membro">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                }
               </td>
             </tr>
           }
@@ -811,4 +816,35 @@
   }
 </div>
 
+}
+
+
+@if (membroExcluindo; as membro) {
+  <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true"
+    aria-labelledby="titulo-exclusao-membro" style="background:rgba(0,0,0,.55)">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="titulo-exclusao-membro">Excluir cadastro incorreto?</h5>
+          <button type="button" class="btn-close" aria-label="Fechar"
+            (click)="cancelarExclusaoMembro()" [disabled]="excluindoCadastro"></button>
+        </div>
+        <div class="modal-body">
+          <p>Deseja excluir logicamente o cadastro de <strong>{{ membro.nomePreferido || membro.nome }}</strong>?</p>
+          <p>A pessoa e o histórico serão preservados. O registro deixará de aparecer na relação de membros.
+            Esta ação será registrada com o usuário autenticado.</p>
+          <p class="text-muted">Se houver outros vínculos ativos, cargos oficiais ou usuário ativo
+            associado à pessoa, a exclusão será impedida.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary"
+            (click)="cancelarExclusaoMembro()" [disabled]="excluindoCadastro">Cancelar</button>
+          <button type="button" class="btn btn-danger"
+            (click)="confirmarExclusaoMembro()" [disabled]="excluindoCadastro">
+            {{ excluindoCadastro ? 'Excluindo...' : 'Confirmar exclusão' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 }

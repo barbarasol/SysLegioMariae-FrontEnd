@@ -48,7 +48,7 @@ export class Oficiais implements OnInit {
   filtros: FiltrosOficiais = {
     busca: '',
     cargo: '',
-    somenteVigentes: false,
+    somenteVigentes: true,
     somenteVencidos: false
   };
 
@@ -690,7 +690,7 @@ export class Oficiais implements OnInit {
           <td class="endereco">${endereco}</td>
           <td class="mandato">${data(oficial.dataInicio)}${oficial.dataFim ? ` a ${data(oficial.dataFim)}` : ''}<small>${esc(periodo)}</small></td>
           <td class="nascimento">${nascimentoOrdenacao}</td>
-          <td class="situacao">${esc(situacao)}<small>${esc(oficial.status)}</small></td>
+          <td class="situacao">${esc(situacao)}</td>
         </tr>`;
       }).join('');
       const denominacao = `${unidade.unidadeTipo} ${unidade.unidadeNome}`.trim();
@@ -750,7 +750,7 @@ export class Oficiais implements OnInit {
     this.filtros = {
       busca: '',
       cargo: '',
-      somenteVigentes: false,
+      somenteVigentes: true,
     somenteVencidos: false
     };
 
@@ -1110,14 +1110,14 @@ export class Oficiais implements OnInit {
     const oficial = this.oficialExcluindo;
     if (!oficial || this.excluindo) return;
     this.excluindo = true;
-    this.oficialService.encerrar(oficial.id).pipe(finalize(() => {
+    this.oficialService.excluir(oficial.id).pipe(finalize(() => {
       this.excluindo = false; this.cdr.detectChanges();
     })).subscribe({
       next: () => {
         this.oficialExcluindo = null;
-        this.toastService.sucesso('Mandato encerrado. Dados pessoais e membro preservados.');
+        this.toastService.sucesso('Lançamento excluído logicamente. Pessoa e membro preservados.');
         this.carregar(); this.carregarResumo(); this.carregarAniversariantes();
-      }, error: erro => this.toastService.erro(mensagemDeErro(erro, 'Não foi possível encerrar o mandato.'))
+      }, error: erro => this.toastService.erro(mensagemDeErro(erro, 'Não foi possível excluir o lançamento.'))
     });
   }
 

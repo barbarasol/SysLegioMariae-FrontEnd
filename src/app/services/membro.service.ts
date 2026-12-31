@@ -123,6 +123,14 @@ export class MembroService {
     );
   }
 
+  /** Exclusão lógica apenas de cadastro vinculado a um Praesidium autorizado. */
+  excluirCadastro(id: string, unidadeId: string): Observable<void> {
+    return this.http.delete<void>(
+      `${environment.apiUrl}/membros/${encodeURIComponent(id)}`,
+      { params: new HttpParams().set('unidadeId', unidadeId), withCredentials: true }
+    );
+  }
+
   obterParaEdicao(id: string, unidadeId?: string | null): Observable<MembroEdicao> {
     const params = unidadeId ? new HttpParams().set('unidadeId', unidadeId) : undefined;
     return this.http.get<MembroEdicao>(

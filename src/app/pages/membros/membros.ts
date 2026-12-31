@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import { CatalogosMembro, MembroListado, MembroEdicao, ResumoMembros, AniversarianteMembro } from '../../models/membro.model';
 import { mensagemDeErro } from '../../services/usuario.service';
 import { MembroService, type MeuCadastroMembro, type AtualizarMeuCadastroInput, type MembroPendenteValidacao } from '../../services/membro.service';
@@ -647,6 +647,8 @@ export class Membros implements OnInit, OnDestroy {
   validandoPendenteId: string | null = null;
   erroPendentes = '';
 
+  membroExcluindo: MembroListado | null = null;
+  excluindoCadastro = false;
   membroEmEdicao: MembroEdicao | null = null;
   carregandoEdicao = false;
   salvandoEdicao = false;
@@ -894,6 +896,45 @@ export class Membros implements OnInit, OnDestroy {
     this.router.navigate(['cadastro-membro']);
   }
 
+
+  /** Só apresenta a ação para vínculo de Praesidium explicitamente autorizado. */
+  podeExcluirMembro(membro: MembroListado): boolean {
+    return !!membro.unidadeId && membro.unidadeTipo === 'PRAESIDIUM' &&
+      !this.somenteMeuCadastro &&
+      (this.platformOwner || this.catalogos.unidades.some(u => u.id === membro.unidadeId));
+  }
+
+  abrirExclusaoMembro(membro: MembroListado): void {
+    if (!this.podeExcluirMembro(membro) || this.excluindoCadastro) return;
+    this.membroExcluindo = membro;
+    this.cdr.detectChanges();
+  }
+
+  cancelarExclusaoMembro(): void {
+    if (this.excluindoCadastro) return;
+    this.membroExcluindo = null;
+    this.cdr.detectChanges();
+  }
+
+  confirmarExclusaoMembro(): void {
+    const membro = this.membroExcluindo;
+    if (!membro?.unidadeId || this.excluindoCadastro) return;
+    this.excluindoCadastro = true;
+    this.membroService.excluirCadastro(membro.id, membro.unidadeId)
+      .pipe(finalize(() => { this.excluindoCadastro = false; this.cdr.detectChanges(); }))
+      .subscribe({
+        next: () => {
+          this.membroExcluindo = null;
+          if (this.membroEmEdicao?.id === membro.id) this.cancelarEdicao();
+          this.toastService.sucesso('Cadastro excluído logicamente. Pessoa e histórico preservados.');
+          this.carregar();
+          this.carregarResumo();
+        },
+        error: (erro: HttpErrorResponse) => {
+          this.toastService.erro(mensagemDeErro(erro, 'Não foi possível excluir o cadastro.'));
+        }
+      });
+  }
 
   editarMembro(membro: MembroListado): void {
     if (this.acessoNegado || this.somenteMeuCadastro || this.carregandoEdicao || this.salvandoEdicao) return;

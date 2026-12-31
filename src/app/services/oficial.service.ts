@@ -144,12 +144,12 @@ export class OficialService {
   }
 
   /**
-   * Encerra o mandato de um oficial.
+   * Exclui logicamente um lançamento incorreto de oficial.
    *
    * O id e o do vinculo em membro_cargo_unidade, nao o do membro.
-   * A exclusao e logica: o vinculo vira inativo no back.
+   * O vínculo recebe ativo=false e usu_alt_id; não altera data_fim.
    */
-  encerrar(vinculoId: string): Observable<void> {
+  excluir(vinculoId: string): Observable<void> {
     return this.http.delete<void>(
       `${environment.apiUrl}/oficiais/${vinculoId}`,
       { withCredentials: true }
