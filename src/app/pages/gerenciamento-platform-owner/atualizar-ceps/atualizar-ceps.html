@@ -1,0 +1,118 @@
+<section class="atualizar-ceps">
+  <header class="cabecalho">
+    <div>
+      <h2><i class="bi bi-geo-alt-fill"></i> Gerenciamento Platform Owner — Atualizar CEPs</h2>
+      <p>Localize e confira CEP, município (IBGE) e Região Administrativa antes de gravar. Nesta versão, o cadastro é de Pessoas.</p>
+    </div>
+    <a routerLink="/home" class="btn btn-outline-secondary">Voltar</a>
+  </header>
+  @if (erro) { <div class="alert alert-danger" role="alert">{{ erro }}</div> }
+  @if (sucesso) { <div class="alert alert-success" role="status">{{ sucesso }}</div> }
+  <div class="card filtros">
+    <div class="campo"><label for="pesquisa">Nome ou ID da pessoa</label>
+      <input id="pesquisa" class="form-control" name="pesquisa" [(ngModel)]="pesquisa" (keyup.enter)="filtrar()" /></div>
+    <label class="form-check"><input class="form-check-input" type="checkbox" [(ngModel)]="somenteSemCep" name="somenteSemCep" />
+      <span class="form-check-label">Somente pessoas sem CEP</span></label>
+    <button type="button" class="btn btn-primary" (click)="filtrar()" [disabled]="carregando">Consultar</button>
+  </div>
+  <div class="card">
+    <div class="barra"><strong>Pessoas encontradas: {{ total }}</strong><span> Página {{ pagina }}</span></div>
+    @if (carregando) { <p>Consultando cadastros...</p> }
+    @else {
+      <div class="table-responsive"><table class="table table-striped align-middle">
+        <thead><tr><th>ID</th><th>Nome</th><th>Endereço cadastrado</th><th>CEP</th><th>Município / UF</th><th>Ação</th></tr></thead>
+        <tbody>
+          @for (p of pessoas; track p.id) {
+            <tr>
+              <td>{{ p.id }}</td><td>{{ p.nome }}</td>
+              <td>{{ p.logradouro || '—' }} {{ p.numero_logradouro || '' }}<div class="detalhe">{{ p.bairro || '' }} {{ p.localidade || '' }}</div></td>
+              <td>{{ p.cep || '—' }}</td>
+              <td>{{ p.municipio_nome || p.cidade || '—' }} / {{ p.uf_sigla || p.estado_regiao || '—' }}</td>
+              <td><button type="button" class="btn btn-sm btn-outline-primary" (click)="pesquisarEndereco(p)" [disabled]="!!pesquisandoId || salvando">
+                {{ pesquisandoId === p.id ? 'Pesquisando...' : 'Pesquisar CEP' }}</button></td>
+            </tr>
+          } @empty { <tr><td colspan="6">Nenhuma pessoa encontrada.</td></tr> }
+        </tbody>
+      </table></div>
+      <div class="paginacao"><button class="btn btn-outline-secondary btn-sm" (click)="paginaAnterior()" [disabled]="pagina <= 1">Anterior</button>
+      <button class="btn btn-outline-secondary btn-sm" (click)="proximaPagina()" [disabled]="pagina * 25 >= total">Próxima</button></div>
+    }
+  </div>
+  @if (pessoaSelecionada) {
+    <div class="card resultados">
+      <div class="barra"><h3>Conferência — {{ pessoaSelecionada.nome }}</h3>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="fechar()">Fechar</button></div>
+      <p>Endereço original: {{ pessoaSelecionada.logradouro || 'Não informado' }}, {{ pessoaSelecionada.bairro || '' }} — {{ pessoaSelecionada.municipio_nome || pessoaSelecionada.cidade || 'Município não informado' }}</p>
+      <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+        <div><label for="cepManual">Consultar CEP conhecido (quando a busca por endereço não localizar)</label>
+          <input id="cepManual" class="form-control" [(ngModel)]="cepManual" name="cepManual" placeholder="00000-000" maxlength="9" /></div>
+        <button type="button" class="btn btn-outline-primary" (click)="pesquisarCepManual()" [disabled]="!!pesquisandoId">Consultar CEP</button>
+      </div>
+      @if (aviso) { <div class="alert alert-warning">{{ aviso }}</div> }
+      @if (candidatos.length === 0) { <p>Nenhum CEP encontrado com segurança. Complete o endereço no cadastro da pessoa e pesquise novamente.</p> }
+      @else {
+        <div class="candidatos">
+          @for (c of candidatos; track c.cep) {
+            <button type="button" class="candidato" [class.selecionado]="candidato?.cep === c.cep" (click)="escolher(c)">
+              <strong>{{ c.cep }}</strong> — {{ c.endereco.logradouro || 'Logradouro não informado' }}<br />
+              {{ c.endereco.bairro || '' }} · {{ c.municipio || c.endereco.localidade }} / {{ c.uf }}
+              <span class="detalhe">Município ID: {{ c.municipioId || 'Não cadastrado' }} · RAs possíveis: {{ c.ras.length }}</span>
+            </button>
+          }
+        </div>
+      }
+      @if (candidato) {
+        @if (candidato.ras.length > 1) {
+          <label for="ra">Selecione a Região Administrativa correspondente ao endereço</label>
+          <select id="ra" name="ra" class="form-select" [(ngModel)]="raSelecionada">
+            <option value="">Selecione a RA</option>
+            @for (ra of candidato.ras; track ra.id) { <option [value]="ra.id">{{ ra.nome }}</option> }
+          </select>
+        } @else if (candidato.ras.length === 1) {
+          <p>Região Administrativa identificada: <strong>{{ candidato.ras[0].nome }}</strong></p>
+        } @else if (candidato.rasSugeridas.length === 1) {
+          <div class="alert alert-warning mt-2">
+            <p class="mb-2"><strong>RA sugerida pelo bairro do ViaCEP:</strong>
+              {{ candidato.rasSugeridas[0].nome }}.</p>
+            <p class="small mb-2">{{ candidato.rasSugeridas[0].motivo }} Confirme se corresponde ao endereço da pessoa.</p>
+            <label class="form-check">
+              <input class="form-check-input" type="checkbox" name="cadastrarVinculo"
+                [(ngModel)]="cadastrarVinculo"
+                (ngModelChange)="raSelecionada = cadastrarVinculo ? candidato.rasSugeridas[0].id : ''" />
+              <span class="form-check-label">Confirmo a RA e autorizo cadastrar o vínculo CEP–RA para futuras consultas.</span>
+            </label>
+          </div>
+        } @else {
+          <p class="detalhe">Nenhuma RA mapeada com segurança para este CEP. A pessoa poderá receber CEP e município; a RA já existente será preservada.</p>
+        }
+        <div class="alert alert-info mt-3" role="group" aria-label="Confirmação de atualização de CEP">
+          <p class="mb-2"><strong>Atualizar CEP na Pessoa?</strong></p>
+          <p class="mb-2">{{ pessoaSelecionada.nome }} — CEP <strong>{{ candidato.cep }}</strong>, município
+            <strong>{{ candidato.municipio || candidato.endereco.localidade }} / {{ candidato.uf }}</strong>
+            @if (candidato.ras.length === 1) { · RA: <strong>{{ candidato.ras[0].nome }}</strong> }
+            @else if (raSelecionada && candidato.rasSugeridas.length === 1) {
+              · RA sugerida confirmada: <strong>{{ candidato.rasSugeridas[0].nome }}</strong>
+            } @else if (raSelecionada) {
+              @for (ra of candidato.ras; track ra.id) {
+                @if (ra.id === raSelecionada) { · RA: <strong>{{ ra.nome }}</strong> }
+              }
+            }
+          </p>
+          <p class="small mb-2">Ao confirmar, serão gravados em <code>legio.pessoa</code> o CEP, o município e a RA identificada (se houver), com auditoria do usuário autenticado. Se autorizado, o vínculo CEP–RA também será cadastrado. Os demais dados do endereço serão preservados.</p>
+          <div class="d-flex gap-2 flex-wrap">
+            <button type="button" class="btn btn-primary" (click)="confirmar()"
+              [disabled]="salvando || !candidato.municipioId || (candidato.ras.length > 1 && !raSelecionada) || (cadastrarVinculo && !raSelecionada)">
+              {{ salvando ? 'Salvando...' : 'Sim, atualizar CEP na Pessoa' }}
+            </button>
+            <button type="button" class="btn btn-outline-secondary" (click)="recusarAtualizacao()" [disabled]="salvando">
+              Não, manter como está
+            </button>
+          </div>
+          @if (!candidato.municipioId) {
+            <p class="text-danger mt-2 mb-0">Município não identificado na base local. Não é possível salvar este CEP.</p>
+          }
+        </div>
+      }
+    </div>
+  }
+</section>

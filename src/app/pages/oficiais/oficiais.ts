@@ -48,7 +48,7 @@ export class Oficiais implements OnInit {
   filtros: FiltrosOficiais = {
     busca: '',
     cargo: '',
-    somenteVigentes: true,
+    somenteVigentes: false,
     somenteVencidos: false
   };
 
@@ -158,9 +158,17 @@ export class Oficiais implements OnInit {
     ).subscribe({ next: resposta => {
       const item: CodigoPostalOpcao | undefined = resposta.resultados[0];
       if (!item) { this.toastService.erro('CEP não encontrado. Preencha manualmente.'); return; }
-      dados.logradouro = item.logradouro || dados.logradouro;
-      dados.bairro = item.bairro || dados.bairro;
-      dados.localidade = item.localidade || dados.localidade;
+      // Preserva dados importados/manualmente corrigidos na edição.
+      // Só complementa campos ainda não informados.
+      if (!String(dados.logradouro ?? '').trim() && item.logradouro?.trim()) {
+        dados.logradouro = item.logradouro;
+      }
+      if (!String(dados.bairro ?? '').trim() && item.bairro?.trim()) {
+        dados.bairro = item.bairro;
+      }
+      if (!String(dados.localidade ?? '').trim() && item.localidade?.trim()) {
+        dados.localidade = item.localidade;
+      }
       if (item.ufId) {
         this.ufIdEdicao = item.ufId;
         this.cadastro.listarUfs(this.paisIdEdicao).subscribe(v => { this.ufsEdicao = v; this.cdr.detectChanges(); });
@@ -516,6 +524,29 @@ export class Oficiais implements OnInit {
       });
   }
 
+  /** Formata datas de calendário sem conversão de fuso horário. */
+  private dataMandatoPtBr(valor: string | null | undefined): string | null {
+    if (!valor) return null;
+    const data = valor.slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(data)) {
+      return `${data.slice(8, 10)}/${data.slice(5, 7)}/${data.slice(0, 4)}`;
+    }
+    // Não apresenta datas desconhecidas em um formato enganoso.
+    return null;
+  }
+
+  /** Mostra o período de mandato ou nomeação, inclusive para diretor espiritual. */
+  periodoMandatoNomeacao(oficial: Oficial): string {
+    const inicio = this.dataMandatoPtBr(oficial.dataInicio);
+    const fim = this.dataMandatoPtBr(oficial.dataFim);
+    const diretor = oficial.cargo === 'DIRETOR_ESPIRITUAL';
+
+    if (!inicio && !fim) return diretor ? 'Prazo indeterminado' : 'Datas não informadas';
+    if (!inicio) return `Início não informado até ${fim}`;
+    if (!fim) return diretor ? `${inicio} até prazo indeterminado` : `${inicio} até —`;
+    return `${inicio} até ${fim}`;
+  }
+
   /** Total de meses em anos e meses, para exibir na coluna. */
   tempoMandato(oficial: Oficial): string {
     const meses = oficial.mesesMandato ?? 0;
@@ -688,9 +719,9 @@ export class Oficiais implements OnInit {
           <td class="nome"><strong>${esc(oficial.nomePreferido || oficial.nome)}</strong>${oficial.nomePreferido ? `<small>${esc(oficial.nome)}</small>` : ''}</td>
           <td class="contato">${contato}</td>
           <td class="endereco">${endereco}</td>
-          <td class="mandato">${data(oficial.dataInicio)}${oficial.dataFim ? ` a ${data(oficial.dataFim)}` : ''}<small>${esc(periodo)}</small></td>
+          <td class="mandato">${esc(this.periodoMandatoNomeacao(oficial))}<small>${esc(periodo)}</small></td>
           <td class="nascimento">${nascimentoOrdenacao}</td>
-          <td class="situacao">${esc(situacao)}</td>
+          <td class="situacao">${esc(situacao)}<small>${esc(oficial.status)}</small></td>
         </tr>`;
       }).join('');
       const denominacao = `${unidade.unidadeTipo} ${unidade.unidadeNome}`.trim();
@@ -699,7 +730,7 @@ export class Oficiais implements OnInit {
         ${cabecalho(denominacao, oficiaisUnidade.length)}
         <div class="unidade-meta"><strong>${esc(denominacao)}</strong>${local ? ` · ${esc(local)}` : ''}</div>
         <table><colgroup><col class="c-num"><col class="c-cargo"><col class="c-nome"><col class="c-contato"><col class="c-endereco"><col class="c-mandato"><col class="c-nascimento"><col class="c-situacao"></colgroup>
-          <thead><tr><th>Nº</th><th>Cargo</th><th>Oficial</th><th>Contato</th><th>Endereço do oficial</th><th>Mandato / Exercício</th><th>Nascimento / Idade / Ordenação</th><th>Situação</th></tr></thead>
+          <thead><tr><th>Nº</th><th>Cargo</th><th>Oficial</th><th>Contato</th><th>Endereço do oficial</th><th>MANDATO/NOMEAÇÃO</th><th>Nascimento / Idade / Ordenação</th><th>Situação</th></tr></thead>
           <tbody>${linhas}</tbody>
         </table>
       </section>`;
@@ -750,7 +781,7 @@ export class Oficiais implements OnInit {
     this.filtros = {
       busca: '',
       cargo: '',
-      somenteVigentes: true,
+      somenteVigentes: false,
     somenteVencidos: false
     };
 
@@ -1110,14 +1141,14 @@ export class Oficiais implements OnInit {
     const oficial = this.oficialExcluindo;
     if (!oficial || this.excluindo) return;
     this.excluindo = true;
-    this.oficialService.excluir(oficial.id).pipe(finalize(() => {
+    this.oficialService.encerrar(oficial.id).pipe(finalize(() => {
       this.excluindo = false; this.cdr.detectChanges();
     })).subscribe({
       next: () => {
         this.oficialExcluindo = null;
-        this.toastService.sucesso('Lançamento excluído logicamente. Pessoa e membro preservados.');
+        this.toastService.sucesso('Mandato encerrado. Dados pessoais e membro preservados.');
         this.carregar(); this.carregarResumo(); this.carregarAniversariantes();
-      }, error: erro => this.toastService.erro(mensagemDeErro(erro, 'Não foi possível excluir o lançamento.'))
+      }, error: (erro: HttpErrorResponse) => this.toastService.erro(mensagemDeErro(erro, 'Não foi possível encerrar o mandato.'))
     });
   }
 

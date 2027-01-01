@@ -72,9 +72,17 @@ export class NovoOficial implements OnInit {
         this.dados.pessoaMunicipioId = r.municipioId || '';
         this.dados.pessoaSubdivisaoLocalId = r.subdivisaoLocalId || '';
         if (r.municipioId) this.cadastro.listarSubdivisoesLocais(r.municipioId).subscribe(v=>{this.subdivisoes=v;this.cdr.detectChanges();});
-        this.dados.pessoaLogradouro = r.logradouro || this.dados.pessoaLogradouro;
-        this.dados.pessoaBairro = r.bairro || this.dados.pessoaBairro;
-        this.dados.pessoaLocalidade = r.localidade || this.dados.pessoaLocalidade;
+        // Na edição, nunca sobrescrever endereço importado/manual por dados do CEP.
+        // No cadastro novo, manter o preenchimento automático original.
+        if (this.origem === 'PESSOA_NOVA' || !this.dados.pessoaLogradouro?.trim()) {
+          this.dados.pessoaLogradouro = r.logradouro || this.dados.pessoaLogradouro;
+        }
+        if (this.origem === 'PESSOA_NOVA' || !this.dados.pessoaBairro?.trim()) {
+          this.dados.pessoaBairro = r.bairro || this.dados.pessoaBairro;
+        }
+        if (this.origem === 'PESSOA_NOVA' || !this.dados.pessoaLocalidade?.trim()) {
+          this.dados.pessoaLocalidade = r.localidade || this.dados.pessoaLocalidade;
+        }
         this.cdr.detectChanges();
       }, error:()=>this.toastService.erro('Falha ao consultar o CEP.')
     });

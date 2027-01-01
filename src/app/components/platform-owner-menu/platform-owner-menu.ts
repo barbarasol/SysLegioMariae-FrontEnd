@@ -26,6 +26,10 @@ import { UsuarioAtualService } from '../../services/usuario-atual.service';
                 routerLinkActive="active" style="color:inherit;">
                 <i class="bi bi-tags"></i> Versão
               </a>
+              <a routerLink="/gerenciamento-platform-owner/atualizar-ceps"
+                routerLinkActive="active" style="color:inherit;">
+                <i class="bi bi-geo-alt-fill"></i> Atualizar CEPs
+              </a>
               <span style="opacity:.65;" title="Em desenvolvimento"><i class="bi bi-globe"></i> Países (em breve)</span>
               <span style="opacity:.65;" title="Em desenvolvimento"><i class="bi bi-map"></i> Estados (em breve)</span>
               <span style="opacity:.65;" title="Em desenvolvimento"><i class="bi bi-geo-alt"></i> Municípios (em breve)</span>

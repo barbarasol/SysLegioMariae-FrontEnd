@@ -189,6 +189,13 @@ export const routes: Routes = [
         data: { titulo: 'Relatórios' }
       },
       {
+        path: 'gerenciamento-platform-owner/atualizar-ceps',
+        canActivate: [platformOwnerGuard],
+        loadComponent: () =>
+          import('./pages/gerenciamento-platform-owner/atualizar-ceps/atualizar-ceps')
+            .then(m => m.AtualizarCepsPagina)
+      },
+      {
         path: 'gerenciamento-platform-owner/versoes',
         canActivate: [platformOwnerGuard],
         loadComponent: () =>
