@@ -25,9 +25,9 @@
           @for (p of pessoas; track p.id) {
             <tr>
               <td>{{ p.id }}</td><td>{{ p.nome }}</td>
-              <td>{{ p.logradouro || '—' }} {{ p.numero_logradouro || '' }}<div class="detalhe">{{ p.bairro || '' }} {{ p.localidade || '' }}</div></td>
+              <td>{{ p.logradouro || '—' }} {{ p.numero_logradouro || '' }}<div class="detalhe">{{ p.bairro || '' }}</div></td>
               <td>{{ p.cep || '—' }}</td>
-              <td>{{ p.municipio_nome || p.cidade || '—' }} / {{ p.uf_sigla || p.estado_regiao || '—' }}</td>
+              <td>{{ p.municipio_nome || '—' }} / {{ p.uf_sigla || '—' }}</td>
               <td><button type="button" class="btn btn-sm btn-outline-primary" (click)="pesquisarEndereco(p)" [disabled]="!!pesquisandoId || salvando">
                 {{ pesquisandoId === p.id ? 'Pesquisando...' : 'Pesquisar CEP' }}</button></td>
             </tr>
@@ -42,7 +42,7 @@
     <div class="card resultados">
       <div class="barra"><h3>Conferência — {{ pessoaSelecionada.nome }}</h3>
         <button type="button" class="btn btn-sm btn-outline-secondary" (click)="fechar()">Fechar</button></div>
-      <p>Endereço original: {{ pessoaSelecionada.logradouro || 'Não informado' }}, {{ pessoaSelecionada.bairro || '' }} — {{ pessoaSelecionada.municipio_nome || pessoaSelecionada.cidade || 'Município não informado' }}</p>
+      <p>Endereço original: {{ pessoaSelecionada.logradouro || 'Não informado' }}, {{ pessoaSelecionada.bairro || '' }} — {{ pessoaSelecionada.municipio_nome || 'Município não informado' }}</p>
       <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
         <div><label for="cepManual">Consultar CEP conhecido (quando a busca por endereço não localizar)</label>
           <input id="cepManual" class="form-control" [(ngModel)]="cepManual" name="cepManual" placeholder="00000-000" maxlength="9" /></div>

@@ -5,8 +5,7 @@ import { environment } from '../../environments/environment';
 
 export interface PessoaCep {
   id: string; nome: string; cep: string | null; logradouro: string | null;
-  numero_logradouro: string | null; bairro: string | null; localidade: string | null;
-  cidade: string | null; estado_regiao: string | null;
+  numero_logradouro: string | null; bairro: string | null;
   id_municipio: number | null; subdivisao_local_id: string | null;
   municipio_nome: string | null; uf_sigla: string | null;
 }

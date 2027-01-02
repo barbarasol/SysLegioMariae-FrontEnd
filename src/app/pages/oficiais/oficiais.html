@@ -217,8 +217,7 @@
                 <th>Unidade</th>
                 <th>Contato</th>
                 <th>Aniversário</th>
-                <th>MANDATO/NOMEAÇÃO</th>
-                <th>Status</th>
+                <th>MANDATO / NOMEAÇÃO</th>
                 <th class="col-acoes">A&ccedil;&otilde;es</th>
               </tr>
             </thead>
@@ -317,7 +316,7 @@
                       {{ periodoMandatoNomeacao(oficial) }}
                     </span>
 
-                    @if (oficial.mandatoVigente) {
+                    @if (oficial.vinculoAtivo && (oficial.mandatoVigente || (oficial.cargo === 'DIRETOR_ESPIRITUAL' && !oficial.dataInicio))) {
                       <span class="badge-vigente">Vigente</span>
                       @if (oficial.cargoVencido) {
                         <span class="badge-prazo-vencido">Cargo Vencido</span>
@@ -327,14 +326,6 @@
                     }
                   </td>
 
-                  <td>
-                    <span
-                      class="status-badge"
-                      [class.inativo]="oficial.status === 'INATIVO'"
-                    > 
-                      {{ oficial.status }}
-                    </span>
-                  </td>
 
                   <td class="col-acoes">
                     <div class="acoes-linha">
@@ -359,16 +350,14 @@
                         <i class="bi bi-pencil"></i>
                       </button>
 
-                      @if (oficial.mandatoVigente) {
                       <button
                         type="button"
                         class="btn-acao btn-excluir"
-                        title="Encerrar exercício do oficial"
+                        title="Excluir lançamento incorreto do oficial"
                         (click)="excluirOficial(oficial)"
                       >
-                        <i class="bi bi-person-dash"></i>
+                        <i class="bi bi-trash"></i>
                       </button>
-                      }
                       }
                     </div>
                   </td>
@@ -456,6 +445,14 @@
               ({{ aniversariantes.length }})
             </span>
           }
+        </div>
+        <div class="mb-3">
+          <button type="button" class="btn btn-outline-primary"
+            (click)="imprimirAniversariantes()"
+            [disabled]="carregandoAniversariantes || aniversariantes.length === 0">
+            <i class="bi bi-printer"></i> Impressão — aniversariantes
+          </button>
+          <small class="d-block mt-1">Relatório sem telefone, e-mail ou idade.</small>
         </div>
 
         @if (carregandoAniversariantes) {
@@ -685,7 +682,6 @@
               @for (municipio of municipiosEdicao; track municipio.id) { <option [value]="municipio.id">{{ municipio.nome }}</option> }
             </select>
           </label>
-          <label>Localidade <input class="form-control" [(ngModel)]="formularioEdicao.localidade" /></label>
           <label>Subdivisão local (RA)
             <select class="form-select" [(ngModel)]="formularioEdicao.subdivisaoLocalId" [disabled]="!formularioEdicao.municipioId">
               <option [ngValue]="null">Não informada</option>
@@ -736,8 +732,8 @@
   @if (oficialExcluindo) {
     <div class="modal-oficial-backdrop" role="presentation" (click)="oficialExcluindo = null">
       <section class="modal-oficial" role="dialog" aria-modal="true" aria-labelledby="titulo-exclusao-oficial" (click)="$event.stopPropagation()">
-        <div class="modal-oficial-cabecalho"><h3 id="titulo-exclusao-oficial">Confirmar encerramento do mandato</h3></div>
-        <p>Confira os dados antes de confirmar. A pessoa e o membro não serão excluídos.</p>
+        <div class="modal-oficial-cabecalho"><h3 id="titulo-exclusao-oficial">Excluir lançamento incorreto do oficial</h3></div>
+        <p>Esta ação desativa exclusivamente o vínculo de cargo, registra o usuário responsável e retira o lançamento da relação. A pessoa, o membro e a data final do mandato serão preservados.</p>
         <div class="modal-oficial-grid">
           <div><strong>Nome:</strong> {{ oficialExcluindo.nome }}</div>
           <div><strong>CPF:</strong> {{ oficialExcluindo.cpf || '—' }}</div>
@@ -747,14 +743,13 @@
           <div><strong>Celular:</strong> {{ oficialExcluindo.celular ? formatarTelefoneInternacional(oficialExcluindo.celular) : '—' }}</div>
           <div><strong>Cargo:</strong> {{ oficialExcluindo.cargoNome }}</div>
           <div><strong>Unidade:</strong> {{ oficialExcluindo.unidadeNome }}</div>
-          <div><strong>Mandato:</strong> {{ oficialExcluindo.dataInicio }} a {{ oficialExcluindo.dataFim || 'sem data final' }}</div>
+          <div><strong>Mandato:</strong> {{ periodoMandatoNomeacao(oficialExcluindo) }}</div>
           <div><strong>Ordenação presbiteral:</strong> {{ oficialExcluindo.dtOrdenacaoPresbiteral || '—' }}</div>
           <div><strong>País:</strong> {{ oficialExcluindo.paisNome || '—' }}</div>
           <div><strong>UF:</strong> {{ oficialExcluindo.ufNome || '—' }}</div>
           <div><strong>Município:</strong> {{ oficialExcluindo.municipioNome || '—' }}</div>
           <div><strong>Subdivisão local:</strong> {{ oficialExcluindo.subdivisaoLocalNome || '—' }}</div>
           <div><strong>CEP:</strong> {{ oficialExcluindo.cep || '—' }}</div>
-          <div><strong>Localidade:</strong> {{ oficialExcluindo.localidade || '—' }}</div>
           <div><strong>Logradouro:</strong> {{ oficialExcluindo.logradouro || '—' }}</div>
           <div><strong>Número:</strong> {{ oficialExcluindo.numeroLogradouro || '—' }}</div>
           <div><strong>Complemento:</strong> {{ oficialExcluindo.complemento || '—' }}</div>
@@ -762,7 +757,7 @@
         </div>
         <div class="modal-oficial-acoes">
           <button type="button" class="btn btn-outline-secondary" (click)="oficialExcluindo = null" [disabled]="excluindo">Cancelar</button>
-          <button type="button" class="btn btn-danger" (click)="confirmarExclusao()" [disabled]="excluindo">{{ excluindo ? 'Encerrando...' : 'Confirmar encerramento' }}</button>
+          <button type="button" class="btn btn-danger" (click)="confirmarExclusao()" [disabled]="excluindo">{{ excluindo ? 'Excluindo...' : 'Confirmar exclusão' }}</button>
         </div>
       </section>
     </div>

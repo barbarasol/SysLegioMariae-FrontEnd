@@ -45,7 +45,6 @@ export interface Oficial {
   enderecoComplemento: string | null;
   enderecoBairro: string | null;
   enderecoCep: string | null;
-  enderecoLocalidade: string | null;
   enderecoRa: string | null;
   enderecoMunicipio: string | null;
   enderecoUf: string | null;
@@ -118,7 +117,6 @@ export interface AtualizarOficial {
   municipioId: string | null;
   subdivisaoLocalId: string | null;
   cep: string | null;
-  localidade: string | null;
   logradouro: string | null;
   numeroLogradouro: string | null;
   complemento: string | null;

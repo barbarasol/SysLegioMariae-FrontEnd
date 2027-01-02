@@ -48,7 +48,7 @@ export class Oficiais implements OnInit {
   filtros: FiltrosOficiais = {
     busca: '',
     cargo: '',
-    somenteVigentes: false,
+    somenteVigentes: true,
     somenteVencidos: false
   };
 
@@ -158,17 +158,9 @@ export class Oficiais implements OnInit {
     ).subscribe({ next: resposta => {
       const item: CodigoPostalOpcao | undefined = resposta.resultados[0];
       if (!item) { this.toastService.erro('CEP não encontrado. Preencha manualmente.'); return; }
-      // Preserva dados importados/manualmente corrigidos na edição.
-      // Só complementa campos ainda não informados.
-      if (!String(dados.logradouro ?? '').trim() && item.logradouro?.trim()) {
-        dados.logradouro = item.logradouro;
-      }
-      if (!String(dados.bairro ?? '').trim() && item.bairro?.trim()) {
-        dados.bairro = item.bairro;
-      }
-      if (!String(dados.localidade ?? '').trim() && item.localidade?.trim()) {
-        dados.localidade = item.localidade;
-      }
+      // Preservar o endereço importado ao consultar o CEP durante a edição.
+      if (!dados.logradouro?.trim()) dados.logradouro = item.logradouro || dados.logradouro;
+      if (!dados.bairro?.trim()) dados.bairro = item.bairro || dados.bairro;
       if (item.ufId) {
         this.ufIdEdicao = item.ufId;
         this.cadastro.listarUfs(this.paisIdEdicao).subscribe(v => { this.ufsEdicao = v; this.cdr.detectChanges(); });
@@ -524,6 +516,7 @@ export class Oficiais implements OnInit {
       });
   }
 
+  /** Total de meses em anos e meses, para exibir na coluna. */
   /** Formata datas de calendário sem conversão de fuso horário. */
   private dataMandatoPtBr(valor: string | null | undefined): string | null {
     if (!valor) return null;
@@ -531,11 +524,10 @@ export class Oficiais implements OnInit {
     if (/^\d{4}-\d{2}-\d{2}$/.test(data)) {
       return `${data.slice(8, 10)}/${data.slice(5, 7)}/${data.slice(0, 4)}`;
     }
-    // Não apresenta datas desconhecidas em um formato enganoso.
     return null;
   }
 
-  /** Mostra o período de mandato ou nomeação, inclusive para diretor espiritual. */
+  /** Exibe período do mandato/nomeação, com término indeterminado para diretor espiritual. */
   periodoMandatoNomeacao(oficial: Oficial): string {
     const inicio = this.dataMandatoPtBr(oficial.dataInicio);
     const fim = this.dataMandatoPtBr(oficial.dataFim);
@@ -547,7 +539,6 @@ export class Oficiais implements OnInit {
     return `${inicio} até ${fim}`;
   }
 
-  /** Total de meses em anos e meses, para exibir na coluna. */
   tempoMandato(oficial: Oficial): string {
     const meses = oficial.mesesMandato ?? 0;
 
@@ -604,6 +595,114 @@ export class Oficiais implements OnInit {
    * ordenada pelo tipo hierárquico, nome e ordem dos cargos.
    * Cada unidade inicia uma folha nova (A4 paisagem).
    */
+  /** Relatório de aniversariantes: inclui a mensagem da unidade, sem dados de contato ou idade. */
+  imprimirAniversariantes(): void {
+    // A nomenclatura do cargo muda apenas no relatório de aniversariantes.
+    const cargoParaImpressao = (nome: string | null | undefined): string => {
+      const original = nome?.trim() || '—';
+      const normalizado = original.normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase().replace(/\s+/g, ' ').trim();
+      if (/^ASSISTENTE\s+(?:DE|DO|DA)\s+SECRETARI[OA]$/.test(normalizado)) return '2º Secretário';
+      if (/^ASSISTENTE\s+(?:DE|DO|DA)\s+(?:TESOURARI[AO]|TESOUREIR[OA])$/.test(normalizado)) return '2º Tesoureiro';
+      return original;
+    };
+    if (!this.aniversariantes.length) {
+      this.toastService.erro('Não há aniversariantes para imprimir neste mês.');
+      return;
+    }
+    const popup = window.open('', '_blank', 'width=1100,height=820');
+    if (!popup) {
+      this.toastService.erro('Permita pop-ups para imprimir os aniversariantes.');
+      return;
+    }
+    const esc = (v: unknown): string => String(v ?? '').replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+    const itens = [...this.aniversariantes].sort((a, b) =>
+      a.dia - b.dia || a.nome.localeCompare(b.nome, 'pt-BR'));
+    const linhas = itens.map((a, i) => `<tr>
+      <td>${i + 1}</td><td>${String(a.dia).padStart(2, '0')}</td>
+      <td>${esc(a.nome)}</td><td>${esc(cargoParaImpressao(a.cargoNome))}</td>
+      <td>${esc(a.unidadeTipo + ' ' + a.unidadeNome)}</td></tr>`).join('');
+    const emitido = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+    const vexillum = new URL('relatorios/Vexillum_Legionis.jpg', document.baseURI).href;
+
+    // Se há uma unidade filtrada, ela é a emissora. Na ausência de filtro,
+    // respeita a unidade escolhida na seção de mensagens do calendário.
+    const unidadeRelatorioId = this.unidadeIdSelecionada || this.unidadeMensagemId;
+    const unidadeRelatorio = this.unidadesDisponiveis.find(u => u.id === unidadeRelatorioId)
+      ?? this.unidadesComAniversariantes.find(u => u.id === unidadeRelatorioId);
+    const nomeUnidadeEmissora = unidadeRelatorio
+      ? `${unidadeRelatorio.tipo} ${unidadeRelatorio.nome}`.trim()
+      : '';
+
+    const montarHtml = (mensagemCadastrada: string | null): string => {
+      // Mensagem coletiva apenas na impressão: não modifica o texto cadastrado
+      // nem o conteúdo utilizado para saudações individuais via WhatsApp.
+      const mensagemRelatorio = (mensagemCadastrada ?? '').trim()
+        .replace(/\{nomeCompleto\}|\{nome\}/gi, 'irmão(ã) legionário(a)')
+        .replace(/,\s*que emite este relat[oó]rio,?/giu, ',')
+        .replace(/\{unidade\}/gi, nomeUnidadeEmissora);
+      const blocoMensagem = mensagemRelatorio
+        ? `<section class="mensagem-unidade"><h2>Mensagem da unidade</h2><div>${esc(mensagemRelatorio)}</div></section>`
+        : '';
+      return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+      <title>Aniversariantes de Oficiais — ${esc(this.nomeMesSelecionado)}</title>
+      <style>@page{size:A4 landscape;margin:12mm 12mm 18mm}
+      body{font-family:Arial,sans-serif;color:#26343e;font-size:11px}
+      header{text-align:center;position:relative;min-height:72px;border-bottom:2px solid #823039;margin-bottom:14px;padding:7px 75px}
+      header img{position:absolute;top:0;left:0;max-height:65px;max-width:65px}
+      h1{font-size:17px;color:#823039;margin:6px 0}p{margin:4px}
+      table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{border:1px solid #89959c;padding:7px;text-align:left;overflow-wrap:anywhere}
+      th{background:#e9edf2}thead{display:table-header-group}tr{break-inside:avoid}
+      .col-num{width:36px}.col-dia{width:50px}.col-nome{width:28%}.col-cargo{width:20%}
+      .botoes{margin:8px 0}button{background:#823039;color:#fff;border:0;border-radius:4px;padding:9px 12px;cursor:pointer}
+      .mensagem-unidade{margin-top:20px;break-inside:avoid;page-break-inside:avoid}
+      .mensagem-unidade h2{font-size:12px;color:#823039;margin:0 0 8px}
+      .mensagem-unidade div{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+      footer{margin-top:14px;border-top:1px solid #ddd;padding-top:6px;text-align:right;font-size:9px}
+      @media print{.botoes{display:none}footer{position:fixed;bottom:-11mm;left:0;right:0}}
+      </style></head><body>
+      <div class="botoes"><button onclick="window.print()">Imprimir / Salvar PDF</button></div>
+      <header><img src="${esc(vexillum)}" alt="Vexillum Legionis"><h1>LEGIÃO DE MARIA — ANIVERSARIANTES DE OFICIAIS</h1>
+      <p>${esc(this.nomeMesSelecionado)}</p></header>
+      <table><thead><tr><th class="col-num">Nº</th><th class="col-dia">Dia</th><th class="col-nome">Nome</th>
+      <th class="col-cargo">Cargo</th><th>Unidade</th></tr></thead>
+      <tbody>${linhas}</tbody></table>
+      ${blocoMensagem}
+      <footer>Emitido pelo SysLegioMariae em ${esc(emitido)} · ${itens.length} aniversariante(s)</footer>
+      </body></html>`;
+    };
+    const preencherImpressao = (mensagem: string | null): void => {
+      if (popup.closed) return;
+      popup.document.open();
+      popup.document.write(montarHtml(mensagem));
+      popup.document.close();
+      popup.focus();
+    };
+
+    // Abrir a janela imediatamente evita bloqueio de pop-up enquanto a mensagem
+    // cadastrada para a unidade é consultada de forma assíncrona.
+    popup.document.open();
+    popup.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Preparando relatório</title></head><body><p>Carregando mensagem da unidade...</p></body></html>');
+    popup.document.close();
+    if (!unidadeRelatorioId || !nomeUnidadeEmissora) {
+      preencherImpressao(null);
+      return;
+    }
+    this.mensagemAniversarioService.listar([unidadeRelatorioId]).subscribe({
+      next: modelos => {
+        const cadastro = modelos.find(modelo => modelo.unidadeId === unidadeRelatorioId);
+        preencherImpressao(cadastro?.mensagem ?? null);
+      },
+      error: (erro: HttpErrorResponse) => {
+        this.toastService.erro(mensagemDeErro(erro, 'Não foi possível carregar a mensagem da unidade.'));
+        preencherImpressao(null);
+      }
+    });
+  }
+
   imprimirOficiais(): void {
     const janela = window.open('', '_blank', 'width=1150,height=830');
     if (!janela) {
@@ -673,7 +772,7 @@ export class Oficiais implements OnInit {
       );
       const linhas = oficiaisOrdenados.map((oficial, indice) => {
         const vencido = oficial.cargoVencido && oficial.cargo !== 'DIRETOR_ESPIRITUAL';
-        const situacao = !oficial.mandatoVigente ? 'Encerrado'
+        const situacao = !(oficial.vinculoAtivo && (oficial.mandatoVigente || (oficial.cargo === 'DIRETOR_ESPIRITUAL' && !oficial.dataInicio))) ? 'Encerrado'
           : vencido ? 'Vigente — Cargo Vencido' : 'Vigente';
         const periodo = oficial.cargo === 'DIRETOR_ESPIRITUAL'
           ? 'Prazo indeterminado'
@@ -685,7 +784,7 @@ export class Oficiais implements OnInit {
         const contato = [telefone, oficial.email].filter(Boolean).map(esc).join('<br>') || '—';
         const enderecoLinha1 = [oficial.enderecoLogradouro, oficial.enderecoNumero,
           oficial.enderecoComplemento].filter(Boolean).join(', ');
-        const enderecoLinha2 = [oficial.enderecoBairro, oficial.enderecoLocalidade,
+        const enderecoLinha2 = [oficial.enderecoBairro,
           oficial.enderecoRa].filter(Boolean).join(' · ');
         const cidadeUf = [oficial.enderecoMunicipio, oficial.enderecoUf].filter(Boolean).join(' / ');
         const endereco = [enderecoLinha1, enderecoLinha2, cidadeUf,
@@ -721,7 +820,7 @@ export class Oficiais implements OnInit {
           <td class="endereco">${endereco}</td>
           <td class="mandato">${esc(this.periodoMandatoNomeacao(oficial))}<small>${esc(periodo)}</small></td>
           <td class="nascimento">${nascimentoOrdenacao}</td>
-          <td class="situacao">${esc(situacao)}<small>${esc(oficial.status)}</small></td>
+          <td class="situacao">${esc(situacao)}</td>
         </tr>`;
       }).join('');
       const denominacao = `${unidade.unidadeTipo} ${unidade.unidadeNome}`.trim();
@@ -730,7 +829,7 @@ export class Oficiais implements OnInit {
         ${cabecalho(denominacao, oficiaisUnidade.length)}
         <div class="unidade-meta"><strong>${esc(denominacao)}</strong>${local ? ` · ${esc(local)}` : ''}</div>
         <table><colgroup><col class="c-num"><col class="c-cargo"><col class="c-nome"><col class="c-contato"><col class="c-endereco"><col class="c-mandato"><col class="c-nascimento"><col class="c-situacao"></colgroup>
-          <thead><tr><th>Nº</th><th>Cargo</th><th>Oficial</th><th>Contato</th><th>Endereço do oficial</th><th>MANDATO/NOMEAÇÃO</th><th>Nascimento / Idade / Ordenação</th><th>Situação</th></tr></thead>
+          <thead><tr><th>Nº</th><th>Cargo</th><th>Oficial</th><th>Contato</th><th>Endereço do oficial</th><th>MANDATO / NOMEAÇÃO</th><th>Nascimento / Idade / Ordenação</th><th>Situação</th></tr></thead>
           <tbody>${linhas}</tbody>
         </table>
       </section>`;
@@ -781,7 +880,7 @@ export class Oficiais implements OnInit {
     this.filtros = {
       busca: '',
       cargo: '',
-      somenteVigentes: false,
+      somenteVigentes: true,
     somenteVencidos: false
     };
 
@@ -1109,7 +1208,7 @@ export class Oficiais implements OnInit {
           dtOrdenacaoPresbiteral: dados.dtOrdenacaoPresbiteral,
           municipioId: dados.municipioId,
           subdivisaoLocalId: dados.subdivisaoLocalId,
-          cep: dados.cep, localidade: dados.localidade, logradouro: dados.logradouro,
+          cep: dados.cep, logradouro: dados.logradouro,
           numeroLogradouro: dados.numeroLogradouro, complemento: dados.complemento, bairro: dados.bairro,
           unidadeId: dados.unidadeId,
           cargo: dados.cargo,
@@ -1141,14 +1240,14 @@ export class Oficiais implements OnInit {
     const oficial = this.oficialExcluindo;
     if (!oficial || this.excluindo) return;
     this.excluindo = true;
-    this.oficialService.encerrar(oficial.id).pipe(finalize(() => {
+    this.oficialService.excluir(oficial.id).pipe(finalize(() => {
       this.excluindo = false; this.cdr.detectChanges();
     })).subscribe({
       next: () => {
         this.oficialExcluindo = null;
-        this.toastService.sucesso('Mandato encerrado. Dados pessoais e membro preservados.');
+        this.toastService.sucesso('Lançamento excluído logicamente. Pessoa e membro preservados.');
         this.carregar(); this.carregarResumo(); this.carregarAniversariantes();
-      }, error: (erro: HttpErrorResponse) => this.toastService.erro(mensagemDeErro(erro, 'Não foi possível encerrar o mandato.'))
+      }, error: erro => this.toastService.erro(mensagemDeErro(erro, 'Não foi possível excluir o lançamento.'))
     });
   }
 

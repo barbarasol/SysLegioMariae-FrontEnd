@@ -72,17 +72,8 @@ export class NovoOficial implements OnInit {
         this.dados.pessoaMunicipioId = r.municipioId || '';
         this.dados.pessoaSubdivisaoLocalId = r.subdivisaoLocalId || '';
         if (r.municipioId) this.cadastro.listarSubdivisoesLocais(r.municipioId).subscribe(v=>{this.subdivisoes=v;this.cdr.detectChanges();});
-        // Na edição, nunca sobrescrever endereço importado/manual por dados do CEP.
-        // No cadastro novo, manter o preenchimento automático original.
-        if (this.origem === 'PESSOA_NOVA' || !this.dados.pessoaLogradouro?.trim()) {
-          this.dados.pessoaLogradouro = r.logradouro || this.dados.pessoaLogradouro;
-        }
-        if (this.origem === 'PESSOA_NOVA' || !this.dados.pessoaBairro?.trim()) {
-          this.dados.pessoaBairro = r.bairro || this.dados.pessoaBairro;
-        }
-        if (this.origem === 'PESSOA_NOVA' || !this.dados.pessoaLocalidade?.trim()) {
-          this.dados.pessoaLocalidade = r.localidade || this.dados.pessoaLocalidade;
-        }
+        this.dados.pessoaLogradouro = r.logradouro || this.dados.pessoaLogradouro;
+        this.dados.pessoaBairro = r.bairro || this.dados.pessoaBairro;
         this.cdr.detectChanges();
       }, error:()=>this.toastService.erro('Falha ao consultar o CEP.')
     });
@@ -150,7 +141,6 @@ export class NovoOficial implements OnInit {
     pessoaNumeroLogradouro: '',
     pessoaComplemento: '',
     pessoaBairro: '',
-    pessoaLocalidade: '',
 
 
     dtIngresso: '',
@@ -486,7 +476,6 @@ export class NovoOficial implements OnInit {
     this.dados.pessoaNumeroLogradouro = membro.numeroLogradouro ?? '';
     this.dados.pessoaComplemento = membro.complemento ?? '';
     this.dados.pessoaBairro = membro.bairro ?? '';
-    this.dados.pessoaLocalidade = membro.localidade ?? '';
     // Reconstituir a hierarquia geográfica para exibir os valores do cadastro.
     // Respostas de pesquisas anteriores não devem substituir a pessoa atual.
     const selecionadoId = membro.pessoaId;
@@ -580,7 +569,6 @@ export class NovoOficial implements OnInit {
       pessoaNumeroLogradouro: this.dados.pessoaNumeroLogradouro || null,
       pessoaComplemento: this.dados.pessoaComplemento || null,
       pessoaBairro: this.dados.pessoaBairro || null,
-      pessoaLocalidade: this.dados.pessoaLocalidade || null,
 
       dtIngresso: this.dados.dtIngresso || null,
       dtCompromisso: this.dados.dtCompromisso || null,

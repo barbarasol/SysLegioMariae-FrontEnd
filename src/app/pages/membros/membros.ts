@@ -336,6 +336,16 @@ export class Membros implements OnInit, OnDestroy {
       .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
   imprimirAniversariantes():void {
+    // A nomenclatura do cargo muda apenas no relatório de aniversariantes.
+    const cargoParaImpressao = (nome: string | null | undefined): string => {
+      const original = nome?.trim() || '—';
+      const normalizado = original.normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase().replace(/\s+/g, ' ').trim();
+      if (/^ASSISTENTE\s+(?:DE|DO|DA)\s+SECRETARI[OA]$/.test(normalizado)) return '2º Secretário';
+      if (/^ASSISTENTE\s+(?:DE|DO|DA)\s+(?:TESOURARI[AO]|TESOUREIR[OA])$/.test(normalizado)) return '2º Tesoureiro';
+      return original;
+    };
     const selecionados=this.aniversariantesSelecionados;
     if(!selecionados.length)return;
     const popup=window.open('','_blank','width=1000,height=800');
@@ -364,13 +374,27 @@ export class Membros implements OnInit, OnDestroy {
       timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit',
       second: '2-digit', hour12: false
     });
-    const colunaAniversario = this.exibirColunaDiaAniversario;
     const linhas=selecionados.map((m,i)=>`<tr><td>${i+1}</td>
+      <td>${this.escaparHtml(this.formatoDiaMesAniversario(m.nascimentoDia))}</td>
       <td>${this.escaparHtml(m.nome)}</td>
-      <td>${this.escaparHtml(m.cargoNome||'—')}</td>
+      <td>${this.escaparHtml(cargoParaImpressao(m.cargoNome))}</td>
       <td>${this.escaparHtml(`${m.unidadeTipo} ${m.unidadeNome}`)}</td>
-      ${colunaAniversario ? `<td>${this.escaparHtml(this.formatoDiaMesAniversario(m.nascimentoDia))}</td>` : ''}</tr>`).join('');
-    const html=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+      </tr>`).join('');
+    const gerarHtml = (mensagemCadastrada: string | null): string => {
+    // A mensagem cadastrada é individual; na impressão coletiva, a saudação
+    // refere-se aos legionários aniversariantes e a unidade emissora do relatório.
+    // Não altera o texto salvo nem a mensagem usada no WhatsApp.
+    const mensagemParaRelatorio = (mensagemCadastrada ?? '').trim()
+      .replace(/\{nome\}/gi, 'irmão(ã) legionário(a)')
+      .replace(
+        /Em nome de toda a família legionária da unidade\s*\{unidade\},\s*desejamos/giu,
+        'Em nome de toda a família legionária da unidade {unidade}, desejamos'
+      )
+      .replace(/\{unidade\}/gi, descricao || 'unidade selecionada');
+    const mensagemRodape = mensagemParaRelatorio
+      ? `<section class="mensagem-unidade"><h2>Mensagem da unidade</h2><div>${this.escaparHtml(mensagemParaRelatorio)}</div></section>`
+      : '';
+    return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
       <title>Aniversariantes - ${this.escaparHtml(descricao)}</title><style>
       @page{size:A4 landscape;margin:12mm 12mm 19mm}*{box-sizing:border-box}
       body{font:11px Arial,sans-serif;color:#26343e;margin:0}
@@ -381,6 +405,9 @@ export class Membros implements OnInit, OnDestroy {
       table{width:100%;border-collapse:collapse}th,td{border:1px solid #89959c;padding:7px;text-align:left}
       th{background:#e9edf2}thead{display:table-header-group}tr{break-inside:avoid}
       .botoes{margin:10px 0}button{padding:8px;background:#7b2832;color:white;border:0;border-radius:5px;cursor:pointer}
+      .mensagem-unidade{margin-top:20px;break-inside:avoid;page-break-inside:avoid;}
+      .mensagem-unidade h2{font-size:12px;color:#7b2832;margin:0 0 8px;}
+      .mensagem-unidade div{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;}
       footer{margin-top:16px;border-top:1px solid #bec7cc;padding-top:5px;
         text-align:right;color:#57636c;font-size:9px}
       @media print{
@@ -392,11 +419,36 @@ export class Membros implements OnInit, OnDestroy {
       <header><img src="${location.origin}/relatorios/Vexillum_Legionis.jpg" alt="Vexillum da Legião de Maria">
       <h1>LEGIÃO DE MARIA — ANIVERSARIANTES</h1>
       <p>${this.escaparHtml(descricao)}</p><p>${this.escaparHtml(periodo)}</p></header>
-      <table><thead><tr><th>Nº</th><th>Nome</th><th>Cargo</th><th>Unidade</th>${colunaAniversario ? '<th>Aniversário</th>' : ''}</tr></thead>
+      <table><thead><tr><th>Nº</th><th>Aniversário</th><th>Nome</th><th>Cargo</th><th>Unidade</th></tr></thead>
       <tbody>${linhas}</tbody></table>
+      ${mensagemRodape}
       <footer>Relatório gerado pelo SysLegioMariae em ${this.escaparHtml(dataEmissao)} às ${this.escaparHtml(horaEmissao)}h</footer>
       </body></html>`;
-    popup.document.open();popup.document.write(html);popup.document.close();popup.focus();
+    };
+    const preencherImpressao = (mensagem: string | null): void => {
+      if (popup.closed) return;
+      popup.document.open();
+      popup.document.write(gerarHtml(mensagem));
+      popup.document.close();
+      popup.focus();
+    };
+
+    // A mensagem é específica da unidade selecionada, e não das unidades
+    // individuais de cada aniversariante abrangido pelo relatório.
+    // Buscar o texto mais recente antes de preencher a prévia de impressão.
+    popup.document.open();
+    popup.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Preparando relatório</title></head><body><p>Carregando a mensagem da unidade para a impressão...</p></body></html>');
+    popup.document.close();
+    this.mensagemAniversarioService.listar([this.unidadeAniversarioId]).subscribe({
+      next: modelos => {
+        const cadastrado = modelos.find(modelo => modelo.unidadeId === this.unidadeAniversarioId);
+        preencherImpressao(cadastrado?.mensagem ?? null);
+      },
+      error: (erro: HttpErrorResponse) => {
+        this.toastService.erro(mensagemDeErro(erro, 'Não foi possível consultar a mensagem cadastrada da unidade.'));
+        preencherImpressao(null);
+      }
+    });
   }
 
     /** Muda a apresentação sem alterar os filtros e resultados da listagem. */
